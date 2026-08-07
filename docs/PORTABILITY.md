@@ -25,12 +25,18 @@ repo on any machine gets the same server definition automatically.
 Pointing `.mcp.json` at a published npm package would reintroduce a dependency
 on something outside your control: it can be abandoned, break on a major
 release, or ship a compromised version. The server in `mcp/wordpress/` is about
-900 lines of plain JavaScript with **zero runtime dependencies**. There is
+1,600 lines of plain JavaScript with **zero runtime dependencies**. There is
 nothing to install, nothing to audit on each update, and nothing upstream that
 can change under you.
 
 It uses only WordPress core REST endpoints and Application Passwords, both
 stable since WordPress 5.6 (December 2020). No plugin is installed on the site.
+
+That choice has already paid off. Two prominent WordPress MCP projects were
+archived within months of each other: Automattic's `wordpress-mcp` (archived
+January 2026, ~944 stars) and `mcp-wp/mcp-server` (archived December 2025).
+Anything built on either would now be stranded. Core REST endpoints do not get
+archived.
 
 ## How secrets travel (and why they do not travel in git)
 

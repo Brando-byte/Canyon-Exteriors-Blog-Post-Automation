@@ -103,16 +103,37 @@ try {
     );
   }
 } catch (error) {
-  report(
-    FAIL,
-    "Authentication failed",
-    `${error.message}\n` +
-      "Most common causes:\n" +
-      "  1. WP_USERNAME is the display name. It must be the login username.\n" +
-      "  2. WP_APP_PASSWORD is the account password. It must be an Application Password.\n" +
-      "  3. The server strips the Authorization header. On Apache add to .htaccess:\n" +
-      "       SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1",
-  );
+  // "Bad password" and "the server ate the Authorization header" both surface
+  // as a 401 and get debugged very differently, so separate them here.
+  //
+  // WordPress answers `rest_not_logged_in` only when it saw NO credentials at
+  // all. Getting that back while sending a correct header means the header
+  // never reached PHP.
+  const code = error.code || error.body?.code;
+  const headerStripped = code === "rest_not_logged_in";
+
+  if (headerStripped) {
+    report(
+      FAIL,
+      "Authorization header is being stripped before WordPress sees it",
+      "The credentials were sent but WordPress reports no user was authenticated.\n" +
+        "This is a server configuration issue, not a wrong password.\n" +
+        "  Apache: add to .htaccess ->  SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\n" +
+        "          or               ->  CGIPassAuth On\n" +
+        "  Nginx + php-fpm: add    ->  fastcgi_param HTTP_AUTHORIZATION $http_authorization;\n" +
+        "  On managed hosting, ask support to pass the Authorization header through to PHP.",
+    );
+  } else {
+    report(
+      FAIL,
+      "Authentication rejected",
+      `${error.message}\n` +
+        "Most likely, in order:\n" +
+        "  1. WP_USERNAME is the display name. It must be the login username from Users > Profile.\n" +
+        "  2. WP_APP_PASSWORD is the account password. It must be an Application Password.\n" +
+        "  3. The Application Password was revoked. Generate a new one.",
+    );
+  }
 }
 
 // 5. Capability probes
@@ -130,23 +151,40 @@ for (const [label, path] of [
   }
 }
 
-// 6. Write permission, without actually creating anything.
-// The OPTIONS verb reports which methods the current user is allowed to use.
+// 6. Write permission.
+//
+// Checked via the user's own capability map rather than an OPTIONS request.
+// OPTIONS reports what the *route* supports, not what this *user* may do, so
+// it returns POST for every authenticated caller including a Subscriber. That
+// is false confidence, which is worse than no check.
 try {
-  const response = await fetch(client.endpoint("wp/v2/posts"), {
-    method: "OPTIONS",
-    headers: { Authorization: client.authHeader },
-    signal: AbortSignal.timeout(client.timeoutMs),
-  });
-  const body = await response.json().catch(() => ({}));
-  const methods = body?.methods || [];
-  if (methods.includes("POST")) {
-    report(PASS, "Write permission confirmed (POST allowed on /wp/v2/posts)");
+  const { data } = await client.get("wp/v2/users/me", { context: "edit" });
+  const caps = { ...(data.capabilities || {}), ...(data.extra_capabilities || {}) };
+
+  if (Object.keys(caps).length === 0) {
+    report(WARN, "Could not read capability map", "The site may filter it. Check permissions manually.");
   } else {
-    report(WARN, "Could not confirm write permission", `Allowed methods: ${methods.join(", ") || "unknown"}`);
+    const required = [
+      ["edit_posts", "create and edit drafts"],
+      ["publish_posts", "publish and schedule"],
+      ["edit_published_posts", "edit posts that are already live"],
+      ["edit_pages", "edit site pages"],
+      ["upload_files", "upload images to the media library"],
+    ];
+    const missing = required.filter(([cap]) => !caps[cap]);
+    if (missing.length === 0) {
+      report(PASS, "Write permissions confirmed", "edit, publish, schedule, edit pages, upload media");
+    } else {
+      report(
+        FAIL,
+        "Missing WordPress capabilities",
+        missing.map(([cap, what]) => `${cap} -> cannot ${what}`).join("\n") +
+          "\nGrant the Editor or Administrator role to this user.",
+      );
+    }
   }
 } catch (error) {
-  report(WARN, "Write permission probe failed", error.message);
+  report(WARN, "Write permission check failed", error.message);
 }
 
 // 7. SEO plugin detection

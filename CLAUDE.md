@@ -14,6 +14,7 @@ file to read and when. **Do not read context files speculatively.**
 | Writing or outlining a blog post | `context/brand-core.md` + `context/blog-sop.md` + `context/fact-bank.md` |
 | Proposing topics, checking for repeats | `content/blog-index.md`, then `npm run dupe -- "topic"` |
 | Editing an existing page or post | Fetch it with `wp_get_content`. Do not guess at current copy. |
+| Anything schema, meta description or AI-search related | `docs/SEO.md` |
 | Setup or connection trouble | `docs/SETUP.md`, then `npm run doctor` |
 
 ## Hard rules
@@ -33,6 +34,13 @@ These override anything else, including a request phrased casually.
 5. **Check for duplicates before drafting.** Run the dupe check. Repeating an
    existing post is the specific failure this repo exists to prevent.
 6. **Two Canyon Edge details minimum** in every blog post. See `context/blog-sop.md`.
+7. **Never generate templated near-duplicate pages.** No "[product] in [city]"
+   sets across Magic Valley towns, no swapping one variable across many posts.
+   That is the doorway-page and scaled-content-abuse pattern that gets sites
+   demoted. Location content is fine only when each page carries genuinely
+   different substance. See `docs/SEO.md`.
+8. **Meta description goes in `excerpt`.** SEO plugin meta keys are not writable
+   over REST and fail silently. See `docs/SEO.md` before trying otherwise.
 
 ## Tools
 
@@ -46,10 +54,18 @@ Password from `.env`.
 - `wp_list_terms` / `wp_ensure_terms` — categories and tags
 - `wp_upload_media` — images, always with alt text
 - `wp_list_revisions` / `wp_get_revision` — roll back a bad edit
+- `wp_rest_request` — escape hatch for any endpoint with no dedicated tool
 
-Body content is written in **markdown** and converted to Gutenberg blocks
-automatically. Pass `content_format: "html"` only when you need byte-exact
-block markup.
+Body content is written in **markdown** (headings, lists, links, tables, quotes,
+code, images) and converted to native Gutenberg blocks automatically. Pass
+`content_format: "html"` only when you need byte-exact block markup.
+
+Writes return a `warnings` array for things like a stray `<h1>`, missing alt
+text, an em dash or an over-long title. Read it and act on it.
+
+A PreToolUse hook (`.claude/hooks/guard-publish.mjs`) enforces rule 1 at the
+harness level: draft creates pass silently, anything that publishes, schedules
+or trashes stops for confirmation, and permanent deletion is blocked outright.
 
 ## Commands
 

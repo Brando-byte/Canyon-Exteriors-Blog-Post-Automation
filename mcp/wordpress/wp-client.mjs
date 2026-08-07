@@ -208,6 +208,32 @@ export class WordPressClient {
   }
 }
 
+/**
+ * Read a WordPress "rendered field" (title, content, excerpt).
+ *
+ * With `context=edit` the API returns BOTH `raw` and `rendered`:
+ *
+ *   raw       what is stored in the database. Includes Gutenberg block
+ *             comments (`<!-- wp:paragraph -->`) and unexpanded shortcodes.
+ *   rendered  the processed front-end output. Block comments stripped,
+ *             shortcodes expanded, filters applied.
+ *
+ * Anything that will be written back MUST round-trip `raw`. Saving `rendered`
+ * back into post_content destroys the block structure, collapsing the post
+ * into a single Classic block, and freezes expanded shortcode output into the
+ * stored content. On a live page that is unrecoverable except via revisions.
+ *
+ * `raw` is legitimately empty for an auto-generated excerpt, so fall back to
+ * `rendered` when it has no content.
+ */
+export function fieldSource(field) {
+  if (field == null) return "";
+  if (typeof field === "string") return field;
+  if (typeof field.raw === "string" && field.raw.trim() !== "") return field.raw;
+  if (typeof field.rendered === "string") return field.rendered;
+  return typeof field.raw === "string" ? field.raw : "";
+}
+
 function numberOrNull(value) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
@@ -221,12 +247,29 @@ function numberOrNull(value) {
 function explainFailure(status, code, payload, url) {
   const detail = payload?.message || (typeof payload === "string" ? payload.slice(0, 300) : "");
 
+  if (status === 401 && code === "rest_not_logged_in") {
+    return (
+      `401 rest_not_logged_in from ${url}. Credentials were sent but WordPress saw no ` +
+      `authenticated user, which means the server stripped the Authorization header before ` +
+      `PHP received it. This is a server config issue, not a wrong password. Apache: add ` +
+      `\`CGIPassAuth On\` or \`SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1\` to .htaccess. ` +
+      `Nginx + php-fpm: add \`fastcgi_param HTTP_AUTHORIZATION $http_authorization;\`. ` +
+      `Run \`npm run doctor\` for the full diagnosis. Detail: ${detail}`
+    );
+  }
   if (status === 401) {
     return (
       `401 Unauthorized from ${url}. The username or application password was rejected. ` +
       `Use your WordPress login name (not the display name) and an Application Password ` +
       `from Users > Profile > Application Passwords, not your account password. ` +
       `Detail: ${detail}`
+    );
+  }
+  if (status === 429 || status === 503) {
+    return (
+      `HTTP ${status} from ${url}. The host is rate limiting or throttling, which is a ` +
+      `hosting/WAF behaviour rather than anything in WordPress. Slow down: avoid \`all: true\` ` +
+      `listings, lower per_page, and space out bulk operations. Detail: ${detail}`
     );
   }
   if (status === 403 && code === "rest_cannot_edit") {

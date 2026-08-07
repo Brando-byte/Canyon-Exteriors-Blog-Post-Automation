@@ -26,13 +26,59 @@ const STOP_WORDS = new Set(
     .filter(Boolean),
 );
 
+/**
+ * Domain synonyms, collapsed to a canonical token before comparison.
+ *
+ * Stemming alone cannot see that "ventilation" and "venting" are the same
+ * subject, which is exactly the collision that matters in this niche: two posts
+ * about soffit airflow would score as unrelated and both get written. Embedding
+ * models solve this generally, but for a blog of this size a hand-kept table is
+ * more accurate, costs nothing, and adds no dependency.
+ *
+ * Add a pair here whenever the dupe check misses an overlap it should have caught.
+ */
+const SYNONYMS = Object.fromEntries(
+  Object.entries({
+    vent: ["venting", "vented", "ventilation", "ventilated", "airflow", "ventilate"],
+    siding: ["cladding", "clad", "sidewall", "lap", "panel", "panels"],
+    soffit: ["eave", "eaves", "overhang", "underside"],
+    fascia: ["fasciaboard", "trimboard"],
+    leadtime: ["turnaround", "backorder", "backordered", "restock", "eta", "wait"],
+    warp: ["warping", "warped", "buckle", "buckling", "deform", "deformation", "oilcan", "oilcanning"],
+    fade: ["fading", "faded", "discolor", "discoloration", "discolour", "chalking"],
+    install: ["installation", "installing", "installed", "installer", "hang", "hanging"],
+    contractor: ["gc", "builder", "builders", "crew", "crews", "pro", "pros", "tradesman"],
+    estimate: ["estimating", "estimation", "takeoff", "takeoffs", "measure", "measuring", "quantity"],
+    composite: ["ascend", "gp2"],
+    vinyl: ["pvc"],
+    gutter: ["rainware", "downspout", "downspouts", "eavestrough"],
+    winter: ["cold", "freeze", "freezethaw", "frost", "snow"],
+    summer: ["heat", "uv", "sun", "thermal"],
+    order: ["ordering", "reorder", "reorders", "reordering", "purchasing", "buying"],
+    return: ["returns", "returned", "overage", "overestimate", "leftover"],
+    color: ["colour", "colors", "colours", "shade", "shades", "finish"],
+    window: ["windows", "glazing", "fenestration"],
+    price: ["pricing", "cost", "costs", "costing"],
+  }).flatMap(([canonical, variants]) => [
+    [canonical, canonical],
+    ...variants.map((variant) => [variant, canonical]),
+  ]),
+);
+
 function tokenize(text) {
   return String(text || "")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, " ")
     .split(/[\s-]+/)
     .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
-    .map(stem);
+    .map(normalize);
+}
+
+/** Collapse a word to its canonical comparison token. */
+function normalize(word) {
+  if (SYNONYMS[word]) return SYNONYMS[word];
+  const stemmed = stem(word);
+  return SYNONYMS[stemmed] || stemmed;
 }
 
 /** Crude suffix stemmer. Enough to match "siding"/"sidings", "lead"/"leads". */

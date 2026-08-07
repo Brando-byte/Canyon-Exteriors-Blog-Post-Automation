@@ -105,7 +105,10 @@ Then pull the site content:
 | `404 rest_no_route` | Permalinks set to Plain. Change to Post name. |
 | `rest_cannot_edit` | The account lacks the Editor or Administrator role. |
 | MCP tools missing entirely | Claude Code was not started from the repo root, or the project server was declined. Run `claude mcp reset-project-choices`. |
-| `Could not reach the site` | Check `WP_SITE_URL` has no trailing slash and uses `https://`. |
+| `Could not reach the site` | Check `WP_SITE_URL` has no trailing slash and uses `https://`. Raise `WP_TIMEOUT_MS` (default 30000) if the host is slow. |
+| `401 rest_not_logged_in` | Credentials arrived but WordPress saw no user, meaning the server stripped the `Authorization` header. This is a server config issue, not a wrong password. `npm run doctor` says so explicitly and prints the Apache and nginx fixes. |
+| Sporadic `429` or `503` | The host is rate limiting. Avoid `all: true` listings, lower `per_page`, and space out bulk work. Not a WordPress setting, it is host or WAF behaviour. |
+| SEO title/description will not save | Expected. Those meta keys are not REST-writable by default and fail silently. See [SEO.md](SEO.md). |
 
 ### Using this from claude.ai/code (web sessions)
 

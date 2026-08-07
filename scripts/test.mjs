@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { markdownToBlocks, htmlToMarkdown, htmlToPlainText, countWords } from "../mcp/wordpress/markdown.mjs";
 import { TOOLS_BY_NAME } from "../mcp/wordpress/tools.mjs";
-import { REPO_ROOT } from "../mcp/wordpress/wp-client.mjs";
+import { REPO_ROOT, fieldSource } from "../mcp/wordpress/wp-client.mjs";
 
 let passed = 0;
 const failures = [];
@@ -59,6 +59,20 @@ function equal(label, actual, expected) {
 {
   const blocks = markdownToBlocks("Costs 5 < 10 & rising > ever");
   check("bare angle brackets are escaped", blocks.includes("5 &lt; 10 &amp; rising &gt; ever"));
+}
+
+{
+  const blocks = markdownToBlocks("| A | B |\n| --- | --- |\n| 1 | **2** |");
+  check("table becomes a wp:table block", blocks.includes("<!-- wp:table -->"));
+  check("header cells use th", blocks.includes("<th>A</th>"));
+  check("body cells use td", blocks.includes("<td>1</td>"));
+  check("inline markup survives inside cells", blocks.includes("<strong>2</strong>"));
+  equal("table round-trips back to markdown", htmlToMarkdown(blocks).split("\n")[0], "| A | B |");
+}
+
+{
+  const notATable = markdownToBlocks("Costs | benefits are discussed below.");
+  check("a stray pipe is not treated as a table", !notATable.includes("wp:table"));
 }
 
 {
@@ -143,6 +157,139 @@ function fakeClient() {
   const client = fakeClient();
   await createTool.handler(client, { title: "T", content: "# Head", content_format: "html" });
   equal("html passthrough is not converted", client.calls[0].body.content, "# Head");
+}
+
+// --- fieldSource: raw vs rendered --------------------------------------------
+//
+// Regression guard. Preferring `rendered` here silently destroys Gutenberg
+// block structure on every edit, so these assertions matter more than they look.
+
+{
+  const editContext = {
+    raw: "<!-- wp:paragraph -->\n<p>Hi</p>\n<!-- /wp:paragraph -->",
+    rendered: "<p>Hi</p>",
+  };
+  equal("fieldSource prefers raw over rendered", fieldSource(editContext), editContext.raw);
+  check("raw keeps block comments", fieldSource(editContext).includes("<!-- wp:"));
+
+  equal("falls back to rendered when raw absent", fieldSource({ rendered: "<p>x</p>" }), "<p>x</p>");
+  equal("falls back to rendered when raw is empty", fieldSource({ raw: "", rendered: "auto excerpt" }), "auto excerpt");
+  equal("passes plain strings through", fieldSource("plain"), "plain");
+  equal("handles null", fieldSource(null), "");
+  equal("handles undefined", fieldSource(undefined), "");
+}
+
+// --- Write-time warnings ------------------------------------------------------
+
+{
+  const client = fakeClient();
+  const result = await createTool.handler(client, {
+    title: "T",
+    content: "# Body heading\n\nSome copy with an em dash — right here.",
+  });
+  const joined = (result.warnings || []).join(" | ");
+  check("warns about an h1 in the body", /h1/i.test(joined), joined);
+  check("warns about an em dash", /em dash/i.test(joined), joined);
+}
+
+{
+  const client = fakeClient();
+  const result = await createTool.handler(client, {
+    title: "T",
+    content: "text",
+    meta: { _yoast_wpseo_metadesc: "hello", rank_math_title: "x", safe_key: "y" },
+  });
+  const joined = (result.warnings || []).join(" | ");
+  check("warns that SEO plugin meta silently no-ops", /NOT exposed to the REST API/.test(joined), joined);
+  check("names the offending keys", joined.includes("_yoast_wpseo_metadesc") && joined.includes("rank_math_title"));
+  check("does not flag unrelated meta keys", !joined.includes("safe_key"));
+}
+
+{
+  const client = fakeClient();
+  const result = await createTool.handler(client, {
+    title: "T",
+    content: '<figure><img src="a.jpg"/></figure>',
+    content_format: "html",
+  });
+  check("warns about a missing alt attribute", /alt text/i.test((result.warnings || []).join(" ")));
+}
+
+{
+  const client = fakeClient();
+  const result = await createTool.handler(client, { title: "T", content: "clean copy, no problems here" });
+  check("clean content produces no warnings", result.warnings === undefined, JSON.stringify(result.warnings));
+}
+
+// --- Escape hatch -------------------------------------------------------------
+
+{
+  const restTool = TOOLS_BY_NAME.get("wp_rest_request");
+  const client = {
+    siteUrl: "https://example.test",
+    request: async (method, path, opts) => ({
+      data: { method, path, query: opts.query },
+      total: null,
+      totalPages: null,
+    }),
+  };
+  const result = await restTool.handler(client, { path: "/wp/v2/settings" });
+  equal("escape hatch defaults to GET", result.method, "GET");
+  equal("escape hatch strips the leading slash", result.path, "wp/v2/settings");
+
+  let rejected = false;
+  try {
+    await restTool.handler(client, { path: "https://evil.test/wp-json/wp/v2/users" });
+  } catch {
+    rejected = true;
+  }
+  check("escape hatch refuses an absolute URL", rejected);
+}
+
+// --- Publish guard hook -------------------------------------------------------
+
+{
+  const hook = resolve(REPO_ROOT, ".claude", "hooks", "guard-publish.mjs");
+  const ask = (event) => {
+    const run = spawnSync(process.execPath, [hook], { input: JSON.stringify(event), encoding: "utf8" });
+    if (!run.stdout.trim()) return null;
+    return JSON.parse(run.stdout).hookSpecificOutput;
+  };
+
+  equal(
+    "hook allows a draft create",
+    ask({ tool_name: "mcp__wordpress__wp_create_content", tool_input: { status: "draft" } })?.permissionDecision,
+    "allow",
+  );
+  equal(
+    "hook stops a publish",
+    ask({ tool_name: "mcp__wordpress__wp_create_content", tool_input: { status: "publish" } })?.permissionDecision,
+    "ask",
+  );
+  equal(
+    "hook stops a schedule",
+    ask({ tool_name: "mcp__wordpress__wp_update_content", tool_input: { id: 1, status: "future" } })?.permissionDecision,
+    "ask",
+  );
+  equal(
+    "hook blocks permanent deletion",
+    ask({ tool_name: "mcp__wordpress__wp_trash_content", tool_input: { id: 1, force: true } })?.permissionDecision,
+    "deny",
+  );
+  equal(
+    "hook allows a read-only escape-hatch call",
+    ask({ tool_name: "mcp__wordpress__wp_rest_request", tool_input: { path: "wp/v2/settings" } })?.permissionDecision,
+    "allow",
+  );
+  equal(
+    "hook stops an escape-hatch write",
+    ask({ tool_name: "mcp__wordpress__wp_rest_request", tool_input: { path: "wp/v2/settings", method: "POST" } })
+      ?.permissionDecision,
+    "ask",
+  );
+  check("hook defers on a plain content update", ask({ tool_name: "mcp__wordpress__wp_update_content", tool_input: { id: 1, content: "x" } }) === null);
+  check("hook ignores unrelated tools", ask({ tool_name: "Read", tool_input: {} }) === null);
+  check("hook fails open on malformed input", ask({ nonsense: true }) === null);
 }
 
 // --- Duplicate detection ------------------------------------------------------

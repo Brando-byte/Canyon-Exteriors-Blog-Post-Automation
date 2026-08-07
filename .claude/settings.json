@@ -31,13 +31,28 @@
       "mcp__wordpress__wp_update_content",
       "mcp__wordpress__wp_ensure_terms",
       "mcp__wordpress__wp_upload_media",
-      "mcp__wordpress__wp_trash_content"
+      "mcp__wordpress__wp_trash_content",
+      "mcp__wordpress__wp_rest_request"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
       "Bash(cat .env:*)",
       "Bash(rm -rf:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__wordpress__wp_create_content|mcp__wordpress__wp_update_content|mcp__wordpress__wp_trash_content|mcp__wordpress__wp_rest_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-publish.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "enableAllProjectMcpServers": true

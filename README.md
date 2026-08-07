@@ -43,6 +43,7 @@ mcp/wordpress/     The WordPress MCP server. Zero dependencies.
 .claude/
   commands/        Slash commands: /blog-new, /blog-publish, /page-edit, ...
   agents/          Subagents, each pinned to an appropriate model
+  hooks/           PreToolUse guard enforcing the never-publish-unasked rule
   settings.json    Permission rules. Writes prompt, reads do not.
 context/           Brand voice, Blog Copy SOP and fact bank, compiled from Notion
 content/
@@ -51,7 +52,7 @@ content/
   posts/           Archived post bodies, for diffing and rollback
   ideas.md         Topic backlog
 scripts/           doctor, sync, duplicate check, tests
-docs/              SETUP, PORTABILITY, WORKFLOW
+docs/              SETUP, PORTABILITY, WORKFLOW, SEO
 ```
 
 ---
@@ -83,10 +84,15 @@ Zero tokens, zero API calls, and it runs automatically inside `/blog-ideas` and
 ```bash
 $ npm run dupe -- "ascend composite siding lead times"
 
-STRONG OVERLAP    0.31  Ascend Composite Cladding in Twin Falls
-  publish | 2026-05-14 | https://canyonexteriors.com/ascend-composite-twin-falls/
-  shared terms: ascend, composite, sid
+STRONG OVERLAP     0.377  Ascend Composite Cladding in Twin Falls
+  publish | 2026-05-14 | https://canyonexteriors.com/ascend-composite-cladding-twin-falls/
+  keyword: ascend composite cladding twin falls
+  shared terms: composite, siding
 ```
+
+A domain synonym table collapses the terms that matter here, so "cladding"
+matches "siding" and "venting" matches "ventilation". Token matching alone would
+score those as unrelated and let a near-duplicate through.
 
 ### 3. Context was expensive to load
 
@@ -110,12 +116,19 @@ out any changed number, spec or rule.
 | **Taxonomy** | list categories and tags, resolve names to IDs, create missing ones |
 | **Content** | written in markdown, converted to native Gutenberg blocks |
 | **History** | list and restore revisions |
+| **Anything else** | `wp_rest_request` reaches any REST endpoint with no dedicated tool |
 
 ---
 
 ## Safety
 
 - New content is created as `draft`. Publishing is always a separate, explicit step.
+- A **PreToolUse hook** enforces that at the harness level rather than trusting
+  the model to remember: draft creates pass silently, anything that publishes,
+  schedules or trashes stops for confirmation, and permanent deletion is denied
+  outright.
+- Writes return warnings for a stray `<h1>`, missing alt text, an em dash, an
+  over-long title, or SEO meta keys that would silently fail to save.
 - Write tools prompt for permission. Read tools do not.
 - `/page-edit` shows a diff of a live page before changing it.
 - `WP_READONLY=1` blocks every write, for safe exploration.
@@ -128,8 +141,11 @@ out any changed number, spec or rule.
 ## Development
 
 ```bash
-npm test          # 32 offline tests. No network, no credentials.
+npm test          # 64 offline tests. No network, no credentials.
 npm run doctor    # live connection diagnostics
 ```
 
 Requires Node 18.17+. No dependencies to install.
+
+SEO and AI-search decisions, including several things that were standard advice
+in 2023 and are now dead, are documented in **[docs/SEO.md](docs/SEO.md)**.

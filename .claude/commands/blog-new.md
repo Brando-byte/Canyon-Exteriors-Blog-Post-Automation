@@ -56,8 +56,17 @@ user anything.
 
 ## Step 5: Deliver
 
-Present in the SOP's output order: title, meta description, full draft, FAQ
-schema, SEO notes.
+Present in the SOP's output order: title, meta description, full draft, SEO notes.
+
+**Deviation from the SOP, deliberate:** skip the FAQ schema block. Google removed
+FAQ rich results entirely in May 2026, so the markup now produces nothing. Keep
+the FAQ *content* section (2 to 4 real questions as H3s), which still earns
+snippets and is what AI answer engines extract. See `docs/SEO.md`. Mention the
+skip once so the user knows it was a choice, not an omission.
+
+Structure each H2 so it opens with a direct, self-contained answer in roughly 40
+to 60 words before elaborating. That paragraph is what gets extracted by both
+featured snippets and AI answer engines.
 
 Then ask whether to push it to WordPress as a draft. **Do not create it in
 WordPress until the user says to.** When they do:

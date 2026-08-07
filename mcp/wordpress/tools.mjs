@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { resolve, basename } from "node:path";
 import { markdownToBlocks, htmlToMarkdown, htmlToPlainText, countWords } from "./markdown.mjs";
-import { WordPressError, REPO_ROOT, guessMimeType } from "./wp-client.mjs";
+import { WordPressError, REPO_ROOT, guessMimeType, fieldSource } from "./wp-client.mjs";
 
 const POST_TYPE_ROUTES = { post: "wp/v2/posts", page: "wp/v2/pages" };
 
@@ -29,12 +29,6 @@ function routeFor(type) {
   return route;
 }
 
-function rendered(field) {
-  if (field == null) return "";
-  if (typeof field === "string") return field;
-  return field.rendered ?? field.raw ?? "";
-}
-
 /** Compact shape used for every list result. */
 function summarize(item) {
   const summary = {
@@ -42,12 +36,12 @@ function summarize(item) {
     type: item.type,
     status: item.status,
     slug: item.slug,
-    title: htmlToPlainText(rendered(item.title)),
+    title: htmlToPlainText(fieldSource(item.title)),
     date: item.date,
     modified: item.modified,
     link: item.link,
   };
-  const excerpt = htmlToPlainText(rendered(item.excerpt));
+  const excerpt = htmlToPlainText(fieldSource(item.excerpt));
   if (excerpt) summary.excerpt = excerpt.slice(0, 300);
   if (item.categories?.length) summary.categories = item.categories;
   if (item.tags?.length) summary.tags = item.tags;
@@ -94,6 +88,76 @@ function normalizeSchedule({ date, date_gmt, status }) {
   if (status && !patch.status) patch.status = status;
   return patch;
 }
+
+/**
+ * Cheap structural checks run at write time, returned alongside the result.
+ *
+ * These are the mistakes that are invisible until someone looks at the live
+ * page, so surfacing them at the moment of writing is worth the few lines.
+ */
+function contentWarnings(payload, args) {
+  const warnings = [];
+  const body = payload.content || "";
+  const source = args.content_format === "html" ? body : String(args.content || "");
+
+  if (/<h1[\s>]/i.test(body)) {
+    warnings.push(
+      "Body contains an <h1>. WordPress already renders the post title as the page H1, so this creates a second one. Google also tends to rewrite the title tag when it diverges from the H1. Start body headings at H2.",
+    );
+  }
+
+  const imagesWithoutAlt = (body.match(/<img(?![^>]*\balt=)[^>]*>/gi) || []).length;
+  const emptyAlt = (body.match(/<img[^>]*\balt=""[^>]*>/gi) || []).length;
+  if (imagesWithoutAlt + emptyAlt > 0) {
+    warnings.push(
+      `${imagesWithoutAlt + emptyAlt} image(s) have no alt text. Alt text is required on every image by the Blog Copy SOP.`,
+    );
+  }
+
+  if (source.includes("—")) {
+    warnings.push("Content contains an em dash. House style is no em dashes. Use a period, a comma or a parenthesis.");
+  }
+
+  if (payload.excerpt !== undefined && payload.excerpt.length > 155) {
+    warnings.push(
+      `Excerpt is ${payload.excerpt.length} characters. Meta descriptions truncate around 155, so trim it.`,
+    );
+  }
+
+  if (typeof payload.title === "string" && payload.title.length > 60) {
+    warnings.push(`Title is ${payload.title.length} characters. Target 55 to 60 so it does not truncate in results.`);
+  }
+
+  // The publish/future auto-upgrade compares a naive date string against this
+  // machine's clock, but WordPress reads that same string as SITE local time.
+  // When the two timezones differ the comparison can be off by hours, which
+  // near the boundary means publishing now instead of scheduling. Passing the
+  // status explicitly removes the guesswork, so say so.
+  if (args.date && !/[+-]\d{2}:?\d{2}$|Z$/.test(String(args.date)) && !args.status) {
+    warnings.push(
+      "A date was given with no timezone offset and no explicit status. WordPress reads it as site local time, " +
+        "which may not match this machine's timezone. Pass status \"future\" to schedule, or an offset-bearing " +
+        "date, rather than relying on the automatic upgrade.",
+    );
+  }
+
+  // SEO plugin meta keys are not registered with show_in_rest by default, so
+  // WordPress accepts them, returns 200 OK, and silently writes nothing. That
+  // silent success is the worst possible failure mode, so name it explicitly.
+  const seoKeys = Object.keys(payload.meta || {}).filter((key) => SEO_META_KEY.test(key));
+  if (seoKeys.length) {
+    warnings.push(
+      `Meta keys ${seoKeys.join(", ")} belong to an SEO plugin. Those are NOT exposed to the REST API by default: ` +
+        `WordPress will return success and write nothing. Verify by reading the post back. ` +
+        `To make them writable, see docs/SEO.md (a small mu-plugin registering them with show_in_rest). ` +
+        `Until then, set the excerpt instead, which Yoast and Rank Math both fall back to for the meta description.`,
+    );
+  }
+
+  return warnings;
+}
+
+const SEO_META_KEY = /^(_yoast_wpseo_|rank_math_|_seopress_|_aioseo_)/i;
 
 function buildContentPayload(args) {
   const payload = {};
@@ -264,7 +328,7 @@ export const TOOLS = [
         throw new WordPressError("Provide either id or slug.");
       }
 
-      const raw = rendered(item.content);
+      const raw = fieldSource(item.content);
       const result = summarize(item);
       result.word_count = countWords(raw);
       if (item.meta && Object.keys(item.meta).length) result.meta = item.meta;
@@ -318,9 +382,11 @@ export const TOOLS = [
     handler: async (client, args) => {
       const route = routeFor(args.type);
       const payload = buildContentPayload({ status: "draft", ...args });
+      const warnings = contentWarnings(payload, args);
       const { data } = await client.post(route, payload);
       const result = summarize(data);
       result.created = true;
+      if (warnings.length) result.warnings = warnings;
       result.edit_url = `${client.siteUrl}/wp-admin/post.php?post=${data.id}&action=edit`;
       if (data.status !== "publish") {
         result.preview_url = `${client.siteUrl}/?p=${data.id}&preview=true`;
@@ -364,10 +430,12 @@ export const TOOLS = [
       if (Object.keys(payload).length === 0) {
         throw new WordPressError("Nothing to update. Pass at least one field besides id.");
       }
+      const warnings = contentWarnings(payload, args);
       const { data } = await client.post(`${route}/${args.id}`, payload);
       const result = summarize(data);
       result.updated = true;
       result.changed_fields = Object.keys(payload);
+      if (warnings.length) result.warnings = warnings;
       result.edit_url = `${client.siteUrl}/wp-admin/post.php?post=${data.id}&action=edit`;
       return result;
     },
@@ -396,7 +464,7 @@ export const TOOLS = [
         deleted: true,
         permanent: Boolean(args.force),
         id: args.id,
-        title: htmlToPlainText(rendered(data?.title || data?.previous?.title)),
+        title: htmlToPlainText(fieldSource(data?.title || data?.previous?.title)),
       };
     },
   },
@@ -576,7 +644,7 @@ export const TOOLS = [
           id: rev.id,
           date: rev.date,
           author: rev.author,
-          title: htmlToPlainText(rendered(rev.title)),
+          title: htmlToPlainText(fieldSource(rev.title)),
         })),
       };
     },
@@ -604,8 +672,67 @@ export const TOOLS = [
         id: data.id,
         parent_id: args.id,
         date: data.date,
-        title: htmlToPlainText(rendered(data.title)),
-        content_markdown: htmlToMarkdown(rendered(data.content)),
+        title: htmlToPlainText(fieldSource(data.title)),
+        content_markdown: htmlToMarkdown(fieldSource(data.content)),
+      };
+    },
+  },
+  {
+    name: "wp_rest_request",
+    description:
+      "Escape hatch: call any WordPress REST endpoint directly. Use only when no dedicated tool covers what is needed, for example reading SEO plugin routes, custom post types, menus or settings. Prefer the dedicated tools, which trim responses and validate input. Responses here are raw and can be very large, so always pass _fields in query to limit them.",
+    inputSchema: {
+      type: "object",
+      required: ["path"],
+      properties: {
+        path: {
+          type: "string",
+          description:
+            'Route below /wp-json/, e.g. "wp/v2/settings", "wp/v2/types", "yoast/v1/get_head". No leading slash, no host.',
+        },
+        method: {
+          type: "string",
+          enum: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+          description: "Defaults to GET. WordPress accepts POST for updates.",
+        },
+        query: { type: "object", description: "Query string parameters. Use _fields to trim the response." },
+        body: { type: "object", description: "JSON request body for write methods." },
+        max_chars: {
+          type: "number",
+          description: "Truncate the response to this many characters. Defaults to 20000.",
+        },
+      },
+    },
+    handler: async (client, args) => {
+      const path = String(args.path || "").replace(/^\/+/, "");
+      if (/^https?:\/\//i.test(path)) {
+        throw new WordPressError(
+          "Pass a route below /wp-json/ such as \"wp/v2/settings\", not a full URL. This tool only reaches the configured site.",
+        );
+      }
+
+      const method = (args.method || "GET").toUpperCase();
+      const { data, total, totalPages } = await client.request(method, path, {
+        query: args.query,
+        body: args.body,
+      });
+
+      const limit = args.max_chars || 20000;
+      const serialized = JSON.stringify(data, null, 2) ?? "null";
+      const truncated = serialized.length > limit;
+
+      return {
+        method,
+        path,
+        ...(total !== null ? { total_matching: total } : {}),
+        ...(totalPages !== null ? { total_pages: totalPages } : {}),
+        ...(truncated
+          ? {
+              truncated: true,
+              note: `Response was ${serialized.length} characters, truncated to ${limit}. Narrow it with _fields or per_page.`,
+              data: serialized.slice(0, limit),
+            }
+          : { data }),
       };
     },
   },

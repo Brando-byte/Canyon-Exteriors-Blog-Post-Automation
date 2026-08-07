@@ -30,6 +30,10 @@
 | `/context-refresh` | Re-compile `context/` from Notion after editing the SOPs there. |
 | `/doctor` | Diagnose the connection and setup. |
 
+See **[docs/SEO.md](SEO.md)** before adding any schema, meta description or
+AI-search feature. Several 2023-era practices are now dead weight, and one of
+them is still written into the Blog Copy SOP.
+
 ## Scripts
 
 ```bash
@@ -72,7 +76,10 @@ Choices made specifically to keep sessions cheap:
   much easier to edit.
 - **`wp_get_content(format: "none")`** returns metadata with no body at all.
 - **Duplicate detection is a local script**, not a model call. Checking 8 topic
-  ideas against 50 posts costs zero tokens.
+  ideas against 50 posts costs zero tokens. A hand-kept domain synonym table
+  catches pairs like ventilation/venting and siding/cladding that token matching
+  misses, without the ~100MB of native dependencies a local embedding model
+  would add.
 - **The ledger is one flat file.** Answering "have we covered this?" is one Read,
   not a database query across dozens of Notion sub-pages.
 
@@ -97,6 +104,12 @@ and will be overwritten on the next sync.
 - `/page-edit` shows a diff before touching a live page and records a rollback target.
 - `wp_trash_content` trashes rather than deletes unless `force: true`.
 - Set `WP_READONLY=1` in `.env` to block every write, for safe exploration.
+- A PreToolUse hook (`.claude/hooks/guard-publish.mjs`) enforces the approval
+  rule in the harness rather than in prose: draft creates pass silently,
+  publishing/scheduling/trashing always stops for confirmation, and permanent
+  deletion is denied. It fails open, so a bug in the hook cannot wedge a session.
+- Writes return a `warnings` array covering a stray `<h1>`, missing alt text, em
+  dashes, over-long titles and SEO meta keys that would silently fail to save.
 - WordPress revisions are the real backup. `wp_list_revisions` and
   `wp_get_revision` recover any earlier version.
 

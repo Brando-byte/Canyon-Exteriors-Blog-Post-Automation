@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { WordPressClient, loadDotEnv, REPO_ROOT } from "../mcp/wordpress/wp-client.mjs";
+import { WordPressClient, loadDotEnv, REPO_ROOT, fieldSource } from "../mcp/wordpress/wp-client.mjs";
 import { htmlToMarkdown, htmlToPlainText, countWords } from "../mcp/wordpress/markdown.mjs";
 
 loadDotEnv();
@@ -77,20 +77,18 @@ const [posts, pages, categories, tags] = await Promise.all([
 const categoryNames = new Map(categories.map((term) => [term.id, term.name]));
 const tagNames = new Map(tags.map((term) => [term.id, term.name]));
 
-const rendered = (field) => (typeof field === "string" ? field : (field?.rendered ?? field?.raw ?? ""));
-
 const entries = [];
 const seenSlugs = new Set();
 
 for (const item of [...posts, ...pages]) {
-  const html = rendered(item.content);
+  const html = fieldSource(item.content);
   const markdown = htmlToMarkdown(html);
   const plain = htmlToPlainText(html);
   const contentHash = hashContent(plain);
   const key = `${item.type}:${item.id}`;
   const prior = previous.get(key);
 
-  const excerpt = htmlToPlainText(rendered(item.excerpt));
+  const excerpt = htmlToPlainText(fieldSource(item.excerpt));
   const contentChanged = prior && prior.content_hash !== contentHash;
 
   // Keep a curated summary unless the body actually changed.
@@ -108,7 +106,7 @@ for (const item of [...posts, ...pages]) {
     type: item.type,
     status: item.status,
     slug: item.slug,
-    title: htmlToPlainText(rendered(item.title)),
+    title: htmlToPlainText(fieldSource(item.title)),
     date: item.date,
     modified: item.modified,
     url: item.link,
