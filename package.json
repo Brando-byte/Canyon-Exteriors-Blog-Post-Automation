@@ -1,0 +1,16 @@
+{
+  "name": "canyon-exteriors-blog-post-automation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WordPress content management and blog automation for canyonexteriors.com, driven from Claude Code.",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "sync": "node scripts/sync-wp.mjs",
+    "dupe": "node scripts/check-duplicate.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}

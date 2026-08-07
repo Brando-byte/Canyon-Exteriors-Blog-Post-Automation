@@ -1,0 +1,91 @@
+# Canyon Exteriors — WordPress content automation
+
+Manages canyonexteriors.com (WordPress, Kadence theme) from Claude Code: draft,
+edit, schedule and publish blog posts, and edit site pages.
+
+This file is loaded into every request, so it stays short. It tells you which
+file to read and when. **Do not read context files speculatively.**
+
+## Load-on-demand map
+
+| Task | Read first |
+| --- | --- |
+| Any Canyon content, any channel | `context/brand-core.md` |
+| Writing or outlining a blog post | `context/brand-core.md` + `context/blog-sop.md` + `context/fact-bank.md` |
+| Proposing topics, checking for repeats | `content/blog-index.md`, then `npm run dupe -- "topic"` |
+| Editing an existing page or post | Fetch it with `wp_get_content`. Do not guess at current copy. |
+| Setup or connection trouble | `docs/SETUP.md`, then `npm run doctor` |
+
+## Hard rules
+
+These override anything else, including a request phrased casually.
+
+1. **Never publish without explicit approval.** Create as `draft`. Publishing or
+   scheduling is a separate, stated instruction. "Write a post about X" means
+   draft it, not ship it.
+2. **Never invent a fact.** Lead times, specs, prices, dimensions and numbers
+   come from `context/fact-bank.md` or they do not go in the post. If a draft
+   needs a fact that is not there, stop and ask.
+3. **Canyon supplies, it does not install.** Never write DIY-homeowner content
+   except for the window funnel.
+4. **House style: no em dashes, no Oxford commas.** This applies to blog copy,
+   page copy and anything else that reaches the site.
+5. **Check for duplicates before drafting.** Run the dupe check. Repeating an
+   existing post is the specific failure this repo exists to prevent.
+6. **Two Canyon Edge details minimum** in every blog post. See `context/blog-sop.md`.
+
+## Tools
+
+The `wordpress` MCP server is defined in `.mcp.json` and lives in
+`mcp/wordpress/`. It talks to the WordPress REST API using an Application
+Password from `.env`.
+
+- `wp_site_info` — verify the connection
+- `wp_list_content` / `wp_get_content` / `wp_search` — read posts and pages
+- `wp_create_content` / `wp_update_content` / `wp_trash_content` — write
+- `wp_list_terms` / `wp_ensure_terms` — categories and tags
+- `wp_upload_media` — images, always with alt text
+- `wp_list_revisions` / `wp_get_revision` — roll back a bad edit
+
+Body content is written in **markdown** and converted to Gutenberg blocks
+automatically. Pass `content_format: "html"` only when you need byte-exact
+block markup.
+
+## Commands
+
+`/blog-ideas` `/blog-new` `/blog-publish` `/blog-schedule` `/page-edit`
+`/wp-sync` `/blog-index` `/context-refresh` `/doctor`
+
+## Scripts
+
+```bash
+npm run doctor              # diagnose the connection, with fixes
+npm run sync                # rebuild the content ledger from WordPress
+npm run dupe -- "topic"     # check a topic against everything written
+npm test                    # offline tests, no credentials needed
+```
+
+## Delegation
+
+Push mechanical work down to cheaper models. Use the `Agent` tool with these
+subagent types:
+
+- `wp-operator` (Haiku) — bulk listing, status checks, tagging, media uploads
+- `content-indexer` (Haiku) — ledger maintenance, summary writing
+- `seo-analyst` (Sonnet) — keyword research, dedupe judgment, SERP gaps
+- `brand-critic` (Sonnet) — running the SOP critic standards over a draft
+
+Draft writing itself stays on Opus. Voice is the hard part and it is what the
+old posts got wrong.
+
+## Repo layout
+
+```
+.mcp.json            portable MCP config, committed
+.env                 secrets, gitignored, never committed
+mcp/wordpress/       the MCP server (zero dependencies)
+scripts/             doctor, sync, dupe check, tests
+context/             compiled brand + SOP + facts (cache of Notion)
+content/             blog-index.jsonl (ledger), blog-index.md, posts/ archive
+docs/                setup, portability, workflow
+```

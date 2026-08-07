@@ -1,0 +1,62 @@
+name: Sync content ledger
+
+# Keeps content/blog-index.* current without anyone remembering to run it.
+# A stale ledger is the failure mode that lets a duplicate post slip through.
+#
+# Requires three repository secrets (Settings > Secrets and variables > Actions):
+#   WP_SITE_URL, WP_USERNAME, WP_APP_PASSWORD
+#
+# Until those exist the scheduled run will fail on the doctor step, which is the
+# intended signal rather than a silent no-op.
+
+on:
+  schedule:
+    # Mondays at 13:00 UTC (early morning Mountain Time).
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-content
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run offline tests
+        run: npm test
+
+      - name: Verify connection
+        env:
+          WP_SITE_URL: ${{ secrets.WP_SITE_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: npm run doctor
+
+      - name: Sync ledger from WordPress
+        env:
+          WP_SITE_URL: ${{ secrets.WP_SITE_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: npm run sync
+
+      - name: Commit any changes
+        run: |
+          if [ -z "$(git status --porcelain content/)" ]; then
+            echo "Ledger already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/
+          git commit -m "sync: content ledger $(date -u +%Y-%m-%d)"
+          git push
