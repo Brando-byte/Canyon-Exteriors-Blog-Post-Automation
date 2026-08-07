@@ -75,14 +75,53 @@ consolation prize, not a fix.
 
 **Two real options:**
 
-**1. Use the excerpt (recommended, zero setup).** Both Yoast and Rank Math fall
-back to the post excerpt when no meta description is set. `wp_create_content`
-already accepts `excerpt`. This is why the SOP's meta description goes in the
-excerpt field.
+**1. Use the excerpt, plus a one-time Yoast template.** The excerpt is where the
+SOP puts the meta description and `wp_create_content` accepts it. But the
+excerpt alone is not enough.
 
-**2. Register the meta (exact control, needs a file on the server).** Drop this
-at `wp-content/mu-plugins/canyon-seo-meta.php`. The `mu-plugins` directory
-auto-loads with no activation step, and survives theme changes.
+**Yoast does not fall back to the excerpt on its own.** Verified 2026-08-07 on
+canyonexteriors.com against posts 2636 to 2639: each was created with a
+populated `excerpt`, and each rendered `og:description` and `twitter` cards from
+that excerpt but produced **no `<meta name="description">` tag at all**. The
+returned `yoast_head` carried Yoast's own admin notice, "this page does not show
+a meta description because it does not have one." An earlier version of this doc
+claimed the fallback was automatic. It is not.
+
+The fallback has to be configured once, by hand:
+
+```
+Yoast SEO > Settings > Content types > Posts > Search appearance
+  > Meta description > insert the %%excerpt%% variable > Save
+```
+
+Repeat under Pages if page excerpts carry meta descriptions too.
+
+**This is not writable over REST.** Yoast stores it in the `wpseo_titles`
+option, which is not registered with `/wp/v2/settings` and has no write route
+under `/yoast/v1/` (checked against the live endpoint list). Do not burn a turn
+trying to automate it.
+
+Until that template is set, every post ships with no meta description and Google
+writes its own snippet from the body copy.
+
+**2. Register the meta (exact control, needs a file on the server). Preferred.**
+
+The file is kept in this repo at **`wp-mu-plugins/canyon-seo-meta.php`**. Upload
+it to `wp-content/mu-plugins/canyon-seo-meta.php` on the server, creating the
+`mu-plugins` directory if it does not exist. It auto-loads with no activation
+step, does not appear on the Plugins screen, and survives theme and plugin
+changes.
+
+Prefer this over option 1. The `%%excerpt%%` template applies to every post and
+page at once and auto-generates a snippet from body copy wherever a real excerpt
+is missing. Registering the meta changes nothing that already exists and lets
+each meta description be set deliberately, per post.
+
+Verify after uploading: `GET wp-json/wp/v2/posts/<id>` and confirm
+`_yoast_wpseo_metadesc` appears in the `meta` object. If the key is absent, the
+file is not loading. Then set it normally through `wp_update_content`.
+
+The contents, for reference:
 
 ```php
 <?php
@@ -110,8 +149,8 @@ add_action('init', function () {
 });
 ```
 
-After adding it, verify with `wp_rest_request` on `wp/v2/posts/<id>` and confirm
-the keys appear in `meta`. Then set them normally through `wp_update_content`.
+Keep this block and `wp-mu-plugins/canyon-seo-meta.php` in sync if either
+changes.
 
 ---
 

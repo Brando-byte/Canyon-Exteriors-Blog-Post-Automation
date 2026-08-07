@@ -14,12 +14,12 @@ npm run dupe -- "the topic"
 
 | Date added | Working title | Type | Primary keyword | Canyon Edge angle | Status |
 | --- | --- | --- | --- | --- | --- |
-| 2026-08-07 | Why Dark Vinyl Siding Warps in Idaho Summer Heat (and How to Prevent It) | Seasonal / timely | dark vinyl siding warping idaho heat | Heat-warp is a named local failure mode; explains why Ascend resists it where dark vinyl doesn't | proposed |
+| 2026-08-07 | Why Dark Vinyl Siding Warps in Idaho Summer Heat | Seasonal / timely | dark vinyl siding warping idaho heat | Heat-warp is a named local failure mode; explains why Ascend resists it where dark vinyl doesn't | drafted |
 | 2026-08-07 | Why Black Trim with Light Siding Is the Default Look in the Magic Valley | Contractor tip / local color story | black trim light siding idaho | Direct from the color-share data: dark metal trim + light vinyl is the local norm | proposed |
-| 2026-08-07 | What Actually Happens When You Place a Special Order at Canyon Exteriors | Customer question | special order lead time siding idaho | Explains the twice-a-month batch cycle and 3-4 week turnaround | proposed |
+| 2026-08-07 | Special Order Lead Times at Canyon Exteriors: How It Works | Customer question | special order lead time siding idaho | Explains the twice-a-month batch cycle and 3-4 week turnaround | drafted |
 | 2026-08-07 | How to Avoid Overordering (and Underordering) Siding Material | Contractor tip | how much siding material to order | Built on the fact-bank finding that overestimation drives returns, underestimation drives reorders | proposed |
-| 2026-08-07 | Black J-Channel and Trim Accessories: What Idaho Contractors Are Actually Ordering | Product spotlight | aluminum j-channel black idaho | Top-5 sales category with no dedicated post; ties to real stocked profiles | proposed |
-| 2026-08-07 | One Matched Color, Every Component: Specing Siding, Soffit, Fascia and Trim Together | Product spotlight / contractor tip | matching siding soffit fascia trim color | Built on Gentek's Color Clear Through cross-match across product lines | proposed |
+| 2026-08-07 | Black J-Channel and Trim: What Idaho Contractors Order | Product spotlight | aluminum j-channel black idaho | Top-5 sales category with no dedicated post; ties to real stocked profiles | drafted |
+| 2026-08-07 | Matching Siding, Soffit, Fascia and Trim in One Color | Product spotlight / contractor tip | matching siding soffit fascia trim color | Built on Gentek's Color Clear Through cross-match across product lines | drafted |
 | 2026-08-07 | 6-Inch vs. 8-Inch Fascia: Which Size Fits Your Idaho Project | Product spotlight | 6 inch vs 8 inch fascia idaho | Distinguishes real stocked Gentek Deluxe fascia sizes | proposed |
 | 2026-08-07 | Aluminum Downspouts and Elbows: What to Order Before Fall Gutter Season | Seasonal / timely | downspout and elbow sizing idaho | Ties fall seasonality to real stocked Gentek rainware components; GSC's worst-CTR high-impression page has no supporting content | proposed |
 | 2026-08-07 | Vinyl J-Channel vs. Aluminum J-Channel: Which One to Spec | Contractor tip | vinyl j-channel vs aluminum j-channel | Real trim/accessories sales category with no post comparing materials; ties to what ships vs. what special-orders | proposed |
