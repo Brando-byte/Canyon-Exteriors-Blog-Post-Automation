@@ -45,7 +45,10 @@ These override anything else, including a request phrased casually.
    demoted. Location content is fine only when each page carries genuinely
    different substance. See `docs/SEO.md`.
 8. **Meta description goes in `excerpt`.** SEO plugin meta keys are not writable
-   over REST and fail silently. See `docs/SEO.md` before trying otherwise.
+   over REST and fail silently. Yoast does **not** fall back to the excerpt on
+   its own: without a `%%excerpt%%` template set in Search Appearance, the post
+   renders no meta description at all. That template is a wp-admin setting and
+   cannot be set over REST. See `docs/SEO.md` before trying otherwise.
 
 ## Tools
 
@@ -121,4 +124,5 @@ scripts/             doctor, sync, dupe check, gsc-auth, tests
 context/             compiled brand + SOP + facts (cache of Notion)
 content/             blog-index.jsonl (ledger), ideas, fact-bank-intake, posts/
 docs/                getting-started, setup, portability, workflow, seo
+wp-mu-plugins/       files to upload to wp-content/mu-plugins/ on the server
 ```
