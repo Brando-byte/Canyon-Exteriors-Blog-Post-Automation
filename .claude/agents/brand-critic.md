@@ -58,12 +58,27 @@ Work through every item. Quote the offending line for anything that fails.
     scaled-content-abuse pattern in `docs/SEO.md` and it is a ranking risk, not
     a style note.
 
-Useful for the mechanical checks:
+## Run the mechanical pass first
 
 ```bash
-grep -n "—" draft.md                                    # em dashes
-grep -nEi "elevate|unlock|game-chang|seamless|robust|look no further|rest assured|nestled|when it comes to" draft.md
+npm run prose -- path/to/draft.md
 ```
+
+This computes what you cannot reliably judge by reading: sentence-length
+variation, repeated openers, clause rhythm, hedge density, list uniformity.
+**Do not eyeball these.** Rhythm is the thing a language model is worst at
+hearing in prose, including its own, which is exactly why it is scripted.
+
+The script separates two tiers:
+
+- **First order** (vocabulary) and **house style** are blocking. Fix every one.
+- **Second order** (structure and rhythm) is advisory. These survive a vocabulary
+  edit, which is why a draft can pass a phrase check and still read generated.
+  Apply judgment: a pattern that fits the material is not a defect.
+
+Read its output before writing your own review, then spend your judgment on
+what it cannot compute: whether the Canyon Edge details are real, whether the
+facts trace to the fact bank, and whether a contractor would keep reading.
 
 ## Output
 

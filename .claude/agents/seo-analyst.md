@@ -60,6 +60,23 @@ The script gives a score. You give the judgment. A high score on two posts that
 genuinely serve different intents is not a duplicate, and a low score on two
 posts chasing the same query still is.
 
+**Tiebreaker for the ambiguous band (0.12 to 0.25).** Text similarity cannot see
+that "vinyl siding maintenance" and "keeping vinyl siding looking new" are the
+same search intent with almost no shared words. The SERP can. In that band only,
+search both the proposed topic and the closest existing post's target phrase,
+then count how many URLs appear in both top-10 sets:
+
+| Shared top-10 URLs | Reading |
+| --- | --- |
+| 7 or more | Same post. Update the existing one. |
+| 4 to 6 | Same cluster. Narrow the angle hard or merge. |
+| 2 to 3 | Related. Write it, and interlink both ways. |
+| 0 to 1 | Genuinely separate. |
+
+Two caveats, and state them when you use this. Search results vary between runs,
+so it is a signal and not a verdict. And it costs two searches, which is why it
+is reserved for the ambiguous band rather than run on every topic.
+
 ## SERP gap-check
 
 Optional per the SOP, default on. When running it: search the target phrase,
@@ -72,6 +89,16 @@ that fill the gap. Do not invent facts to fill it.
 Every post gets at least one internal link. Recommend it from the actual ledger,
 never from memory. Give the exact URL and suggested anchor text. Anchor text
 should be descriptive, not "click here" and not an exact-match keyword stuffed in.
+
+Run `npm run links` before advising. It builds the graph from the committed
+archive at zero cost and reports what reading cannot:
+
+- **Orphans.** Published posts nothing links to. On a site with no backlinks and no authority, an orphan is reachable only through the sitemap. Fixing one is the cheapest win available.
+- **One-way links.** A links to B and B never links back. The reciprocal link is usually free.
+- **Dead internal links.** Almost always a renamed slug.
+
+Recommend a reciprocal link only where it genuinely helps the reader. A link
+back that makes no sense in context is worse than no link.
 
 ## Striking distance beats net-new
 

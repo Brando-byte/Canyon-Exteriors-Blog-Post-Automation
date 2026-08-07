@@ -9,6 +9,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { markdownToBlocks, htmlToMarkdown, htmlToPlainText, countWords } from "../mcp/wordpress/markdown.mjs";
 import { TOOLS_BY_NAME } from "../mcp/wordpress/tools.mjs";
@@ -292,6 +293,203 @@ function fakeClient() {
   check("hook defers on a plain content update", ask({ tool_name: "mcp__wordpress__wp_update_content", tool_input: { id: 1, content: "x" } }) === null);
   check("hook ignores unrelated tools", ask({ tool_name: "Read", tool_input: {} }) === null);
   check("hook fails open on malformed input", ask({ nonsense: true }) === null);
+}
+
+// --- Prose check --------------------------------------------------------------
+//
+// The value of this script is discrimination: it must flag generated-sounding
+// prose and stay quiet on good Canyon-voice prose. A checker that fires on
+// everything gets ignored, which is worse than not having one.
+
+{
+  const script = resolve(REPO_ROOT, "scripts", "prose-check.mjs");
+  const tmp = resolve(REPO_ROOT, ".scratch");
+  mkdirSync(tmp, { recursive: true });
+
+  const runProse = (markdown) => {
+    const file = resolve(tmp, `prose-test-${Math.random().toString(36).slice(2)}.md`);
+    writeFileSync(file, markdown, "utf8");
+    const run = spawnSync(process.execPath, [script, "--json", file], { encoding: "utf8" });
+    rmSync(file, { force: true });
+    return JSON.parse(run.stdout);
+  };
+
+  {
+    const clean = runProse(
+      "## Ascend ships 14 pieces per box\n\n" +
+        "Straight answer: the 7 inch plank runs 14 pieces to a box. Plan elevations off\nthat number.\n\n" +
+        "Special orders batch twice a month. Miss the batch and you wait three to four\nweeks.\n\n" +
+        "## What crews notice\n\nThe panels are light. One person can hang a course that would take two in fiber\ncement.\n",
+    );
+    equal("clean draft has no blocking issues", clean.blocking, 0);
+    equal("clean draft has no house-style violations", clean.house_style_violations.length, 0);
+    equal("clean draft has no structural findings", clean.second_order.length, 0);
+  }
+
+  {
+    const result = runProse("We stock siding, soffit, and fascia.\n");
+    equal("Oxford comma in a real list is caught", result.house_style_violations.length, 1);
+  }
+
+  {
+    // The classic false positive: same comma shape, contrastive clause, not a list.
+    const result = runProse("Plan off that, not off square footage, or you will run short.\n");
+    equal("contrastive clause is not mistaken for an Oxford comma", result.house_style_violations.length, 0);
+  }
+
+  {
+    const result = runProse("The finish held up well — better than we expected.\n");
+    equal("em dash is caught", result.house_style_violations.length, 1);
+    equal("em dash names the right rule", result.house_style_violations[0].rule, "em dash");
+  }
+
+  {
+    const result = runProse("When it comes to siding, it's important to note that we leverage synergy.\n");
+    const terms = result.first_order.map((f) => f.term);
+    check("AI tell is caught", terms.includes("when it comes to"), terms.join(","));
+    check("stiff phrase is caught", terms.includes("it's important to note"));
+    check("corporate jargon is caught", terms.includes("synergy") && terms.includes("leverage"));
+  }
+
+  {
+    const questionHeadings = runProse(
+      "## Why does color matter?\n\nText here.\n\n## Why do lead times slip?\n\nMore text.\n\n" +
+        "## Why should you care?\n\nEven more.\n\n## What we stock\n\nFinal text.\n",
+    );
+    const patterns = questionHeadings.second_order.map((o) => o.pattern);
+    check("question-cadence headings are flagged", patterns.includes("question-cadence headings"), patterns.join(","));
+    check("repeated heading opener is flagged", patterns.includes("repeated heading opener"));
+  }
+
+  {
+    const metronome = runProse(
+      "The panels expand less, they hold color, and they resist heat.\n" +
+        "The install goes faster, the crew needs fewer, and the finish looks clean.\n" +
+        "The boxes ship complete, the trim matches exact, and the job wraps sooner.\n",
+    );
+    check(
+      "three-clause rhythm is flagged",
+      metronome.second_order.some((o) => o.pattern === "three-clause rhythm"),
+      JSON.stringify(metronome.second_order.map((o) => o.pattern)),
+    );
+  }
+
+  {
+    const hedged = runProse("The panels may often behave differently and could possibly warp.\n");
+    check(
+      "hedge stacking is flagged",
+      hedged.second_order.some((o) => o.pattern === "hedge stacking"),
+    );
+  }
+
+  {
+    const padded = runProse(
+      "- Ships fourteen pieces per box covering a standard elevation nicely\n" +
+        "- Colors typically hold up well in the summer sun without fading\n" +
+        "- Trim pieces are matched exactly so the exterior looks properly unified\n" +
+        "- Panels are lightweight enough that fewer hands are needed here\n",
+    );
+    check(
+      "uniform list items are flagged",
+      padded.second_order.some((o) => o.pattern === "symmetric list bloat"),
+    );
+  }
+
+  {
+    const summary = runProse("The bottom line is that it works. Simply put, it holds up.\n");
+    equal(
+      "explicit summary openers are flagged",
+      summary.second_order.filter((o) => o.pattern === "explicit summary opener").length,
+      2,
+    );
+  }
+
+  {
+    // Code blocks and tables are not prose and must not be scored as rhythm.
+    const fenced = runProse("```\nconst a = 1;\nconst b = 2;\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n");
+    equal("code and tables are excluded from prose analysis", fenced.second_order.length, 0);
+    equal("code and tables produce no word count", fenced.words, 0);
+  }
+}
+
+// --- Internal link graph ------------------------------------------------------
+
+{
+  const script = resolve(REPO_ROOT, "scripts", "link-graph.mjs");
+  const indexPath = resolve(REPO_ROOT, "content", "blog-index.jsonl");
+  const postsDir = resolve(REPO_ROOT, "content", "posts");
+  const hadIndex = existsSync(indexPath);
+  const backup = hadIndex ? readFileSync(indexPath, "utf8") : null;
+
+  const entry = (id, slug, title) => ({
+    id, type: "post", status: "publish", slug, title,
+    url: `https://canyonexteriors.com/${slug}/`,
+    summary: "s", summary_source: "auto", content_hash: `h${id}`, word_count: 100,
+  });
+
+  const fixtures = [entry(1, "alpha", "Alpha"), entry(2, "beta", "Beta"), entry(3, "gamma", "Gamma")];
+  writeFileSync(indexPath, fixtures.map((e) => JSON.stringify(e)).join("\n") + "\n", "utf8");
+
+  const written = [];
+  const writePost = (slug, body) => {
+    const file = resolve(postsDir, `post-${slug}.md`);
+    writeFileSync(file, `---\nid: 1\ntype: post\ntitle: "t"\nslug: ${slug}\nstatus: publish\n---\n\n${body}\n`, "utf8");
+    written.push(file);
+  };
+
+  writePost("alpha", "See [beta](https://canyonexteriors.com/beta/) and [gone](/no-such-slug/). Spec: [Alside](https://alside.com/x).");
+  writePost("beta", "No internal links. Only [Gentek](https://gentek.com/y).");
+  writePost("gamma", "Nothing links here and I link nowhere.");
+
+  const run = spawnSync(process.execPath, [script, "--json"], { encoding: "utf8" });
+  const graph = JSON.parse(run.stdout);
+
+  const orphanSlugs = graph.orphans.map((o) => o.slug).sort();
+  equal("orphans are detected", orphanSlugs.join(","), "alpha,gamma");
+  check("a linked-to post is not an orphan", !orphanSlugs.includes("beta"));
+
+  equal("dead internal links are detected", graph.dead.length, 1);
+  equal("dead link names the missing slug", graph.dead[0].slug, "no-such-slug");
+
+  equal("one-way links are detected", graph.one_way.length, 1);
+  equal("one-way link direction is right", `${graph.one_way[0].from}->${graph.one_way[0].to}`, "alpha->beta");
+
+  equal("posts with no outbound internal link are listed", graph.no_outbound.sort().join(","), "beta,gamma");
+  equal("posts with no external link are listed", graph.no_external.join(","), "gamma");
+
+  check("external links are not treated as internal", !graph.dead.some((d) => d.href.includes("alside.com")));
+  equal("site host is derived from the index", graph.site, "canyonexteriors.com");
+
+  for (const file of written) rmSync(file, { force: true });
+  if (hadIndex) writeFileSync(indexPath, backup, "utf8");
+  else rmSync(indexPath, { force: true });
+}
+
+// --- Google update ledger -----------------------------------------------------
+
+{
+  const ledgerPath = resolve(REPO_ROOT, "data", "google-updates.json");
+  check("the update ledger exists", existsSync(ledgerPath));
+
+  const ledger = JSON.parse(readFileSync(ledgerPath, "utf8"));
+  check("ledger records when it was last verified", Boolean(ledger.last_verified));
+  check("ledger has entries", (ledger.updates || []).length > 0);
+  check(
+    "every entry carries a source URL",
+    ledger.updates.every((update) => /^https?:\/\//.test(update.source || "")),
+  );
+  check(
+    "every entry is dated ISO",
+    ledger.updates.every((update) => /^\d{4}-\d{2}-\d{2}$/.test(update.date)),
+  );
+  check(
+    "entries are sorted by date",
+    ledger.updates.every((update, index) => index === 0 || ledger.updates[index - 1].date <= update.date),
+  );
+  check(
+    "irrelevant update kinds were filtered out",
+    !ledger.updates.some((update) => ["product", "discover", "merchant"].includes(update.kind)),
+  );
 }
 
 // --- Search Console -----------------------------------------------------------

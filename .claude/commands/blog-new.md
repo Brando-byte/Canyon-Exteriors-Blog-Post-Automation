@@ -48,11 +48,24 @@ getting it wrong is the specific failure mode this whole system exists to fix.
 Write to `.scratch/<slug>.md` so it can be diffed and revised without churning
 WordPress.
 
-## Step 4: Critic pass
+## Step 4: Mechanical pass, then critic
 
-Delegate to the `brand-critic` subagent (Sonnet) with the draft path. Apply
-every blocking fix. If the verdict is FAIL, fix and re-run before showing the
-user anything.
+Run the deterministic check first, since it costs nothing and catches what
+reading cannot:
+
+```bash
+npm run prose -- .scratch/<slug>.md
+```
+
+Fix every blocking item (house style and banned vocabulary). Weigh the
+second-order observations: repeated openers, flat sentence rhythm, hedge
+stacking and uniform lists are the tells that survive a vocabulary edit, and
+they are the specific reason the old posts read AI-heavy.
+
+Then delegate to the `brand-critic` subagent (Sonnet) with the draft path for
+the judgment calls: Canyon Edge details, fact-bank sourcing, supply-only
+framing. Apply every blocking fix. If the verdict is FAIL, fix and re-run
+before showing the user anything.
 
 ## Step 5: Deliver
 

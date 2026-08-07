@@ -43,6 +43,9 @@ npm run sync              # rebuild the ledger from WordPress
 npm run sync -- --no-archive   # ledger only, skip the body archive
 npm run dupe -- "topic"   # duplicate check, zero tokens, zero API calls
 npm run dupe -- --json "topic"
+npm run prose -- draft.md   # AI-tell and prose-rhythm check, zero tokens
+npm run links             # internal link graph: orphans, one-way, dead links
+npm run verify -- <url>   # verify a published page actually renders correctly
 npm test                  # offline tests, no credentials needed
 npm run gsc-auth          # one-time Search Console setup (optional)
 npm run gsc-auth -- --list   # which Search Console properties are readable
@@ -53,6 +56,12 @@ npm run gsc-auth -- --list   # which Search Console properties are readable
 Drafting stays on Opus because voice is the hard part and generic-sounding copy
 is the exact failure this system exists to prevent. Everything mechanical is
 pushed down.
+
+Three checks run as scripts rather than as model judgment, because they are
+things a model reads straight past: prose rhythm (`npm run prose`), the internal
+link graph (`npm run links`), and what a live page actually renders
+(`npm run verify`). Deterministic, zero tokens, and they cannot rationalize a
+finding away.
 
 | Work | Agent | Model |
 | --- | --- | --- |

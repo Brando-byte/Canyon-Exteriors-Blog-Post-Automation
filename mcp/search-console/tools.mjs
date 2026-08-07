@@ -10,7 +10,55 @@
  * these tools cannot change anything in Search Console even if asked to.
  */
 
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { daysAgo, DATA_LAG_DAYS, round } from "./gsc-client.mjs";
+import { REPO_ROOT } from "../wordpress/wp-client.mjs";
+
+/**
+ * Confirmed Google ranking updates overlapping a date window.
+ *
+ * The mistake this prevents: seeing traffic move and attributing it to
+ * something Canyon did, when a core update rolled out across the whole web that
+ * week. Correlation is not proof either way, but not knowing an update happened
+ * guarantees the wrong conclusion.
+ */
+function updatesBetween(startDate, endDate) {
+  const path = resolve(REPO_ROOT, "data", "google-updates.json");
+  if (!existsSync(path)) return null;
+
+  let data;
+  try {
+    data = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+
+  const overlapping = (data.updates || []).filter(
+    (update) => update.date >= startDate && update.date <= endDate,
+  );
+
+  // A stale ledger reporting "no updates" is worse than no ledger, because it
+  // reads as evidence rather than as absence of data. Say so explicitly.
+  const verifiedAt = data.last_verified;
+  const ageDays = verifiedAt
+    ? Math.floor((Date.now() - new Date(verifiedAt).getTime()) / 86400000)
+    : null;
+  const stale = ageDays !== null && ageDays > 120;
+
+  return {
+    last_verified: verifiedAt,
+    ...(stale
+      ? {
+          STALE: `The update ledger was last verified ${ageDays} days ago, so it may not cover this window. Treat "no updates" as unknown rather than as no update. Refresh data/google-updates.json.`,
+        }
+      : {}),
+    overlapping,
+    ...(overlapping.length === 0 && !stale
+      ? { note: "No confirmed Google update in this window, so a change here is more likely to be yours." }
+      : {}),
+  };
+}
 
 /** Default window: 3 months, ending where the data is actually complete. */
 function defaultRange(args = {}) {
@@ -202,7 +250,7 @@ export const TOOLS = [
   {
     name: "gsc_compare_periods",
     description:
-      "Compare two equal-length periods to see whether the site is gaining or losing. Use after publishing a batch of posts, or when checking whether an edit helped.",
+      "Compare two equal-length periods to see whether the site is gaining or losing. Use after publishing a batch of posts, or when checking whether an edit helped. Also reports any confirmed Google ranking update that overlaps the window, so a site-wide movement is not mistaken for the result of an edit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -228,8 +276,16 @@ export const TOOLS = [
         client.query({ ...prior, dimensions, rowLimit: 500 }),
       ]);
 
+      const googleUpdates = updatesBetween(prior.startDate, recent.endDate);
+
       if (dimension === "none") {
-        return { recent_period: recent, prior_period: prior, recent: now[0] || null, prior: before[0] || null };
+        return {
+          recent_period: recent,
+          prior_period: prior,
+          recent: now[0] || null,
+          prior: before[0] || null,
+          ...(googleUpdates ? { google_updates: googleUpdates } : {}),
+        };
       }
 
       const priorByKey = new Map(before.map((row) => [row[dimension], row]));
@@ -254,6 +310,7 @@ export const TOOLS = [
         recent_period: recent,
         prior_period: prior,
         note: "position_change is positive when the ranking improved (moved closer to 1).",
+        ...(googleUpdates ? { google_updates: googleUpdates } : {}),
         rows,
       };
     },

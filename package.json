@@ -12,6 +12,9 @@
     "sync": "node scripts/sync-wp.mjs",
     "dupe": "node scripts/check-duplicate.mjs",
     "test": "node scripts/test.mjs",
-    "gsc-auth": "node scripts/gsc-auth.mjs"
+    "gsc-auth": "node scripts/gsc-auth.mjs",
+    "prose": "node scripts/prose-check.mjs",
+    "links": "node scripts/link-graph.mjs",
+    "verify": "node scripts/verify-live.mjs"
   }
 }

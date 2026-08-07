@@ -55,7 +55,8 @@ content/
   ideas.md         Topic backlog
   fact-bank-intake.md  Unconfirmed facts awaiting Branden's yes/no
 mcp/search-console/  Optional read-only Google Search Console server
-scripts/           doctor, sync, duplicate check, GSC auth, tests
+data/              confirmed Google update ledger, for reading GSC drift
+scripts/           doctor, sync, dupe, prose, links, verify, GSC auth, tests
 docs/              GETTING-STARTED, SETUP, PORTABILITY, WORKFLOW, SEO, SEARCH-CONSOLE
 ```
 
@@ -146,9 +147,28 @@ out any changed number, spec or rule.
 ## Development
 
 ```bash
-npm test          # 90 offline tests. No network, no credentials.
+npm test          # 125 offline tests. No network, no credentials.
 npm run doctor    # live connection diagnostics
 ```
+
+Four checks are deterministic scripts rather than model judgment, because they
+catch what reading past a draft never will:
+
+```bash
+npm run dupe -- "topic"     # is this already written?
+npm run prose -- draft.md   # AI tells, and the prose rhythm behind them
+npm run links               # orphans, one-way links, dead internal links
+npm run verify -- <url>     # what the published page actually renders
+```
+
+`npm run prose` is the one that matters most. It separates **first order** (the
+banned phrase list) from **second order** (repeated openers, metronomic sentence
+length, hedge stacking, uniform lists). A draft can pass every phrase check and
+still read generated, because a vocabulary swap does not change the shape of the
+prose. That is the exact failure the SOP names in the old posts.
+
+Ideas borrowed from two open-source projects are credited in
+**[ATTRIBUTION.md](ATTRIBUTION.md)**.
 
 Requires Node 18.17+. No dependencies to install.
 

@@ -36,6 +36,8 @@ These override anything else, including a request phrased casually.
    page copy and anything else that reaches the site.
 5. **Check for duplicates before drafting.** Run the dupe check. Repeating an
    existing post is the specific failure this repo exists to prevent.
+   Run `npm run prose` on every draft before showing it. Structural AI tells
+   survive a vocabulary edit, and reading for them does not work.
 6. **Two Canyon Edge details minimum** in every blog post. See `context/blog-sop.md`.
 7. **Never generate templated near-duplicate pages.** No "[product] in [city]"
    sets across Magic Valley towns, no swapping one variable across many posts.
@@ -88,6 +90,9 @@ npm run doctor              # diagnose the connection, with fixes
 npm run gsc-auth            # one-time Google Search Console setup (optional)
 npm run sync                # rebuild the content ledger from WordPress
 npm run dupe -- "topic"     # check a topic against everything written
+npm run prose -- draft.md   # AI tells, plus prose rhythm a model cannot hear
+npm run links               # orphans, one-way links, dead internal links
+npm run verify -- <url>     # what a published page actually renders
 npm test                    # offline tests, no credentials needed
 ```
 

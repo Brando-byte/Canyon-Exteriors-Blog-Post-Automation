@@ -603,6 +603,30 @@ export const TOOLS = [
         throw new WordPressError("Provide either file_path or url.");
       }
 
+      const warnings = [];
+      if (!args.alt_text || !args.alt_text.trim()) {
+        warnings.push(
+          "No alt text. The Blog Copy SOP requires descriptive alt text on every image, and a screen reader has nothing to announce without it. Set it with wp_update_content or in the media library.",
+        );
+      }
+
+      // Image weight is the one Core Web Vitals lever content actually controls.
+      // A 2MB hero straight off a phone camera will dominate LCP no matter what
+      // the theme does.
+      const kb = Math.round(bytes.length / 1024);
+      if (kb > 500) {
+        warnings.push(`Image is ${kb}KB. Anything over 500KB noticeably hurts load time. Compress it before publishing.`);
+      } else if (kb > 200) {
+        warnings.push(`Image is ${kb}KB. Over 200KB is worth compressing, especially if this becomes the featured image.`);
+      }
+
+      const extension = filename.split(".").pop()?.toLowerCase();
+      if (["jpg", "jpeg", "png"].includes(extension) && kb > 150) {
+        warnings.push(
+          `${extension.toUpperCase()} at ${kb}KB. WebP typically saves 25 to 35% at the same visible quality and is supported everywhere that matters.`,
+        );
+      }
+
       const media = await client.uploadMedia(filename, bytes, {
         mimeType: guessMimeType(filename),
         altText: args.alt_text,
@@ -614,8 +638,10 @@ export const TOOLS = [
         id: media.id,
         url: media.source_url,
         filename,
+        size_kb: kb,
         alt_text: media.alt_text,
         mime_type: media.mime_type,
+        ...(warnings.length ? { warnings } : {}),
       };
     },
   },

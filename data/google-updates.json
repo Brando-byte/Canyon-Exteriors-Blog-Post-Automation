@@ -1,0 +1,178 @@
+{
+  "_purpose": "Confirmed Google ranking updates, used to answer \"did Google move, or did we?\" when Search Console shows a change. Consumed by gsc_compare_periods.",
+  "_provenance": "Adapted from claude-seo (MIT, agricidaniel), data/google-updates.json. Entries kept only where the source is a Google-owned URL. Kinds product, discover and merchant were dropped as irrelevant to a local supply blog.",
+  "_maintenance": "A stale file is worse than no file: it silently reports \"no update in this window\" for windows it does not cover. gsc_compare_periods warns when last_verified is over 120 days old. Refresh from https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history and https://developers.google.com/search/updates/ranking",
+  "last_verified": "2026-07-02",
+  "kinds": {
+    "core": "Core ranking update",
+    "spam": "Spam-fighting update",
+    "core+spam": "Combined core and spam",
+    "policy": "Search policy change",
+    "cwv": "Core Web Vitals metric change",
+    "qrg": "Quality Rater Guidelines revision",
+    "schema": "Structured data support change"
+  },
+  "updates": [
+    {
+      "date": "2024-03-05",
+      "name": "March 2024 Core Update + spam updates",
+      "kind": "core+spam",
+      "source": "https://developers.google.com/search/blog/2024/03/core-update-spam-policies",
+      "notes": "Helpful Content System merged into core ranking; new spam policies for scaled content, site reputation, and expired domain abuse."
+    },
+    {
+      "date": "2024-03-12",
+      "name": "INP replaces FID",
+      "kind": "cwv",
+      "source": "https://web.dev/articles/inp",
+      "notes": "INP becomes a stable Core Web Vital (March 2024). FID dropped from CrUX/PSI 2024-09-09."
+    },
+    {
+      "date": "2024-05-05",
+      "name": "Site reputation abuse enforcement begins",
+      "kind": "policy",
+      "source": "https://developers.google.com/search/blog/2024/03/core-update-spam-policies",
+      "notes": "Manual actions phase begins. First wave hits Forbes Advisor, CNN Underscored, WSJ Buy Side."
+    },
+    {
+      "date": "2024-06-20",
+      "name": "June 2024 Spam Update",
+      "kind": "spam",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Targeted policy-violating sites."
+    },
+    {
+      "date": "2024-08-15",
+      "name": "August 2024 Core Update",
+      "kind": "core",
+      "source": "https://developers.google.com/search/blog/2024/08/august-2024-core-update",
+      "notes": "Google: 'designed to surface more useful content'. Partial Helpful Content recoveries reported."
+    },
+    {
+      "date": "2024-11-11",
+      "name": "November 2024 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "24-day rollout."
+    },
+    {
+      "date": "2024-11-19",
+      "name": "Site Reputation Abuse policy clarified",
+      "kind": "policy",
+      "source": "https://developers.google.com/search/blog/2024/11/site-reputation-abuse",
+      "notes": "No amount of first-party involvement changes the third-party nature. Section-level removals (CNN Underscored /reviews, Forbes /health) within hours."
+    },
+    {
+      "date": "2024-12-12",
+      "name": "December 2024 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Tight rollout (~7 days)."
+    },
+    {
+      "date": "2024-12-19",
+      "name": "December 2024 Spam Update",
+      "kind": "spam",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Cited as targeting scaled content abuse."
+    },
+    {
+      "date": "2025-01-23",
+      "name": "QRG update (Jan 2025)",
+      "kind": "qrg",
+      "source": "https://services.google.com/fh/files/misc/hsw-sqrg.pdf",
+      "notes": "Adds formal definition of generative AI (§2.1). Defines scaled content abuse, expired-domain abuse, filler content under §4.6 Spammy Webpages. Lowest rating triggered when all/almost all MC is copied, paraphrased, or AI-generated."
+    },
+    {
+      "date": "2025-03-13",
+      "name": "March 2025 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "14-day rollout."
+    },
+    {
+      "date": "2025-06-12",
+      "name": "Structured data deprecation",
+      "kind": "schema",
+      "source": "https://developers.google.com/search/blog/2025/06/simplifying-search-results",
+      "notes": "Phased out: Course Info, Claim Review, Estimated Salary, Learning Video, Special Announcement (carryover), Vehicle Listing."
+    },
+    {
+      "date": "2025-06-30",
+      "name": "June 2025 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "16-day rollout. Some Sep 2023 HCU partial recoveries."
+    },
+    {
+      "date": "2025-09-11",
+      "name": "QRG update (Sept 2025)",
+      "kind": "qrg",
+      "source": "https://services.google.com/fh/files/misc/hsw-sqrg.pdf",
+      "notes": "Adds AI Overview rating examples. Expands YMYL to include political/social topics. Google: 'no change to rating guidance'."
+    },
+    {
+      "date": "2025-12-11",
+      "name": "December 2025 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "18-day rollout. Third core update of 2025. Reported eCommerce skew per Amsive analysis."
+    },
+    {
+      "date": "2026-03-24",
+      "name": "March 2026 Spam Update",
+      "kind": "spam",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Fastest spam update on record — 19h30m rollout (completed under a day), days before the March 2026 core update."
+    },
+    {
+      "date": "2026-03-27",
+      "name": "March 2026 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Started Mar 27, completed Apr 8 (12-day rollout). First web-Search core update of 2026."
+    },
+    {
+      "date": "2026-04-13",
+      "name": "Back button hijacking spam policy",
+      "kind": "policy",
+      "source": "https://developers.google.com/search/blog/2026/04/back-button-hijacking",
+      "notes": "New 'malicious practices' spam policy: manipulating browser history to defeat the Back button (incl. third-party ad/library scripts). Announced 2026-04-13; enforcement live since 2026-06-15 (manual actions + automated demotions)."
+    },
+    {
+      "date": "2026-05-07",
+      "name": "FAQ rich results retired",
+      "kind": "schema",
+      "source": "https://developers.google.com/search/docs/appearance/structured-data/faqpage",
+      "notes": "FAQ rich results no longer shown for any site (supersedes the Aug 2023 gov/health restriction). Rich Results Test + report support drops Jun 2026; Search Console API support removed Aug 2026. Use QAPage for genuine single-question pages; FAQPage has no Google SERP benefit."
+    },
+    {
+      "date": "2026-05-15",
+      "name": "Spam policies update (gen-AI scaled content)",
+      "kind": "policy",
+      "source": "https://developers.google.com/search/docs/essentials/spam-policies",
+      "notes": "Scaled content abuse now explicitly names 'using generative AI tools to generate many pages without adding value' (and automated transformations like translating). Expired-domain and site-reputation abuse remain."
+    },
+    {
+      "date": "2026-05-21",
+      "name": "May 2026 Core Update",
+      "kind": "core",
+      "source": "https://status.search.google.com/incidents/wdAXJk6LRRihEjpzEeWE",
+      "notes": "Completed June 2, 2026 (~11d21h rollout). Second core update of 2026. Global, all languages. Google: 'a regular update designed to better surface relevant, satisfying content from all types of sites.' Superseded as most-recent by the June 2026 spam update (2026-06-24); still the most recent core update as of 2026-07-02."
+    },
+    {
+      "date": "2026-05-22",
+      "name": "hasAdultConsideration property added",
+      "kind": "schema",
+      "source": "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+      "notes": "Product variant / Merchant listing; required for adult-oriented products; only supported value https://schema.org/SexualContentConsideration."
+    },
+    {
+      "date": "2026-06-24",
+      "name": "June 2026 Spam Update",
+      "kind": "spam",
+      "source": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+      "notes": "Started June 24, completed June 26 (~2d1h rollout). Normal spam update, all languages and locations. Most recent confirmed ranking update as of 2026-07-02 (dashboard-verified)."
+    }
+  ]
+}
