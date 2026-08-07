@@ -3,10 +3,10 @@
 <!-- GENERATED FILE. Rebuilt by `npm run sync`. Curated summaries and keywords
      live in content/blog-index.jsonl and are preserved across syncs. -->
 
-Last synced: 2026-08-07T21:08:35.483Z
+Last synced: 2026-08-07T22:35:37.553Z
 Source: https://canyonexteriors.com
 
-**40 posts** (38 published, 2 draft, 0 scheduled) and **40 pages**.
+**44 posts** (38 published, 6 draft, 0 scheduled) and **40 pages**.
 
 Read this file before proposing any new blog topic. If a proposed angle overlaps
 an entry below, either pick a different angle or plan to update the existing post
@@ -15,6 +15,30 @@ instead of writing a second one that competes with it.
 ---
 
 ## Posts
+
+### Matching Siding, Soffit, Fascia and Trim in One Color
+
+- **Status:** draft | **Date:** 2026-08-07 | **Words:** 954 | **Slug:** `matching-siding-soffit-fascia-trim-color`
+- **URL:** https://canyonexteriors.com/?p=2639
+- **Summary:** Matching siding, soffit, fascia and trim takes a system, not a color name. How Gentek cross-match works and when to contrast on purpose instead.
+
+### Black J-Channel and Trim: What Idaho Contractors Order
+
+- **Status:** draft | **Date:** 2026-08-07 | **Words:** 901 | **Slug:** `black-j-channel-trim-accessories-idaho`
+- **URL:** https://canyonexteriors.com/?p=2638
+- **Summary:** Black aluminum J-channel is standard on Magic Valley jobs. What it does, why black leads here and what Canyon Exteriors stocks in Twin Falls.
+
+### Special Order Lead Times at Canyon Exteriors: How It Works
+
+- **Status:** draft | **Date:** 2026-08-07 | **Words:** 806 | **Slug:** `special-order-lead-times-idaho`
+- **URL:** https://canyonexteriors.com/?p=2637
+- **Summary:** Special order lead times in Twin Falls: orders batch twice a month, then run 3 to 4 weeks. Here is how to catch a batch and protect your schedule.
+
+### Why Dark Vinyl Siding Warps in Idaho Summer Heat
+
+- **Status:** draft | **Date:** 2026-08-07 | **Words:** 997 | **Slug:** `dark-vinyl-siding-warping-idaho-heat`
+- **URL:** https://canyonexteriors.com/?p=2636
+- **Summary:** Dark vinyl siding warps in Idaho heat when it cannot move. Here is what causes it, what to spec instead and what Canyon stocks in Twin Falls.
 
 ### Aluminum Trim Coil: The Finishing Material Most Contractors Underuse
 
