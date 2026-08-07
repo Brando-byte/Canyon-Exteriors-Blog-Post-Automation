@@ -13,6 +13,8 @@ import { resolve } from "node:path";
 import { markdownToBlocks, htmlToMarkdown, htmlToPlainText, countWords } from "../mcp/wordpress/markdown.mjs";
 import { TOOLS_BY_NAME } from "../mcp/wordpress/tools.mjs";
 import { REPO_ROOT, fieldSource } from "../mcp/wordpress/wp-client.mjs";
+import { TOOLS as GSC_TOOLS } from "../mcp/search-console/tools.mjs";
+import { daysAgo, DATA_LAG_DAYS, round } from "../mcp/search-console/gsc-client.mjs";
 
 let passed = 0;
 const failures = [];
@@ -290,6 +292,141 @@ function fakeClient() {
   check("hook defers on a plain content update", ask({ tool_name: "mcp__wordpress__wp_update_content", tool_input: { id: 1, content: "x" } }) === null);
   check("hook ignores unrelated tools", ask({ tool_name: "Read", tool_input: {} }) === null);
   check("hook fails open on malformed input", ask({ nonsense: true }) === null);
+}
+
+// --- Search Console -----------------------------------------------------------
+
+{
+  check("daysAgo returns an ISO date", /^\d{4}-\d{2}-\d{2}$/.test(daysAgo(5)));
+  check("daysAgo(0) is later than daysAgo(30)", daysAgo(0) > daysAgo(30));
+  equal("round trims to given places", round(0.123456 * 100, 2), 12.35);
+}
+
+{
+  const byName = new Map(GSC_TOOLS.map((tool) => [tool.name, tool]));
+
+  /** Records the query options a tool would send. */
+  function fakeGsc(rows = []) {
+    const queries = [];
+    return {
+      siteUrl: "sc-domain:example.test",
+      queries,
+      listSites: async () => ({
+        siteEntry: [{ siteUrl: "sc-domain:example.test", permissionLevel: "siteOwner" }],
+      }),
+      query: async (options) => {
+        queries.push(options);
+        return typeof rows === "function" ? rows(options) : rows;
+      },
+    };
+  }
+
+  {
+    const client = fakeGsc();
+    await byName.get("gsc_top_queries").handler(client, {});
+    const sent = client.queries[0];
+    // Search Console data is incomplete for the last few days. Reporting it as
+    // real reads as a traffic collapse that never happened.
+    check("default window ends before the data lag", sent.endDate <= daysAgo(DATA_LAG_DAYS), sent.endDate);
+    check("default window starts before it ends", sent.startDate < sent.endDate);
+  }
+
+  {
+    const client = fakeGsc();
+    const result = await byName.get("gsc_top_queries").handler(client, {});
+    check("empty results explain themselves", /No data for/.test(result.note || ""));
+  }
+
+  {
+    const client = fakeGsc([{ query: "soffit vent", clicks: 1, impressions: 40, ctr: 2.5, position: 9 }]);
+    await byName.get("gsc_top_queries").handler(client, { contains: "soffit", page: "https://x.test/a" });
+    const filters = client.queries[0].filters;
+    equal("both filters are applied", filters.length, 2);
+    check("substring filter uses contains", filters.some((f) => f.dimension === "query" && f.operator === "contains"));
+    check("page filter uses equals", filters.some((f) => f.dimension === "page" && f.operator === "equals"));
+  }
+
+  {
+    const rows = [
+      { query: "a", clicks: 0, impressions: 200, ctr: 0, position: 12 },  // striking distance
+      { query: "b", clicks: 0, impressions: 150, ctr: 0.5, position: 4 }, // page one, poor CTR
+      { query: "c", clicks: 9, impressions: 100, ctr: 9, position: 2 },   // already winning
+      { query: "d", clicks: 0, impressions: 3, ctr: 0, position: 11 },    // below the floor
+      { query: "e", clicks: 0, impressions: 90, ctr: 0, position: 40 },   // too far back
+    ];
+    const client = fakeGsc((options) => (options.dimensions[0] === "query" ? rows : []));
+    const result = await byName.get("gsc_opportunities").handler(client, { min_impressions: 10 });
+
+    const striking = result.striking_distance.rows.map((r) => r.query);
+    equal("striking distance is positions 5-20 only", striking.join(","), "a");
+    check("below-floor rows are excluded", !striking.includes("d"));
+    check("deep results are excluded", !striking.includes("e"));
+
+    const lowCtr = result.low_ctr_queries.rows.map((r) => r.query);
+    equal("low CTR finds page-one underperformers", lowCtr.join(","), "b");
+    check("a well-performing query is not flagged", !lowCtr.includes("c"));
+    equal("totals count only eligible rows", result.totals.above_floor, 4);
+  }
+
+  {
+    let call = 0;
+    const client = {
+      siteUrl: "s",
+      query: async () =>
+        call++ === 0
+          ? [{ page: "/a", clicks: 10, impressions: 100, ctr: 10, position: 5 }]
+          : [{ page: "/a", clicks: 4, impressions: 80, ctr: 5, position: 9 }],
+    };
+    const result = await byName.get("gsc_compare_periods").handler(client, { days: 28 });
+    equal("clicks delta is computed", result.rows[0].clicks_change, 6);
+    // Lower position numbers are better, so an improvement must read positive.
+    equal("improving rank reports a positive change", result.rows[0].position_change, 4);
+    equal("known page is not marked new", result.rows[0].is_new, false);
+  }
+
+  {
+    let call = 0;
+    const client = {
+      siteUrl: "s",
+      query: async () =>
+        call++ === 0 ? [{ page: "/new", clicks: 3, impressions: 20, ctr: 15, position: 7 }] : [],
+    };
+    const result = await byName.get("gsc_compare_periods").handler(client, {});
+    equal("a page absent from the prior period is flagged new", result.rows[0].is_new, true);
+    equal("position change is null with nothing to compare", result.rows[0].position_change, null);
+  }
+
+  check(
+    "every GSC tool has a description and schema",
+    GSC_TOOLS.every((tool) => tool.description && tool.inputSchema?.type === "object"),
+  );
+}
+
+{
+  // The server must start and list tools with no credentials, so a missing
+  // optional integration surfaces as a clear tool error, not a dead server.
+  const server = resolve(REPO_ROOT, "mcp", "search-console", "server.mjs");
+  const input = [
+    JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+    JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "gsc_list_sites", arguments: {} } }),
+  ].join("\n");
+
+  const env = { ...process.env };
+  delete env.GSC_CLIENT_ID;
+  delete env.GSC_CLIENT_SECRET;
+  delete env.GSC_REFRESH_TOKEN;
+
+  const run = spawnSync(process.execPath, [server], { input, encoding: "utf8", timeout: 15000, env });
+  const lines = run.stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+
+  equal("gsc server identifies itself", lines.find((l) => l.id === 1)?.result?.serverInfo?.name, "canyon-search-console");
+  equal("gsc server lists tools without credentials", lines.find((l) => l.id === 2)?.result?.tools?.length, 5);
+
+  const call = lines.find((l) => l.id === 3)?.result;
+  equal("unconfigured call is a tool error, not a crash", call?.isError, true);
+  check("the error names the missing variables", /GSC_CLIENT_ID/.test(call?.content?.[0]?.text || ""));
+  check("the error says the feature is optional", /optional/i.test(call?.content?.[0]?.text || ""));
 }
 
 // --- Duplicate detection ------------------------------------------------------

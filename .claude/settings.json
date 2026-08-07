@@ -24,7 +24,13 @@
       "mcp__wordpress__wp_list_revisions",
       "mcp__wordpress__wp_get_revision",
       "mcp__Notion__notion-fetch",
-      "mcp__Notion__notion-search"
+      "mcp__Notion__notion-search",
+      "mcp__search-console__gsc_list_sites",
+      "mcp__search-console__gsc_top_queries",
+      "mcp__search-console__gsc_page_performance",
+      "mcp__search-console__gsc_opportunities",
+      "mcp__search-console__gsc_compare_periods",
+      "Bash(npm run gsc-auth -- --list)"
     ],
     "ask": [
       "mcp__wordpress__wp_create_content",

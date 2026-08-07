@@ -28,7 +28,9 @@ Then, inside Claude Code:
 /blog-new <topic> draft one, following the Blog Copy SOP
 ```
 
-Full instructions: **[docs/SETUP.md](docs/SETUP.md)**.
+**New here? Follow [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md).** It is a
+tickable checklist that takes about 20 minutes, with the fix for each step's
+likely failure right underneath it.
 
 Getting the WordPress Application Password is the only part that needs the
 WordPress admin, and it takes about a minute. It is core WordPress, not a plugin.
@@ -51,8 +53,10 @@ content/
   blog-index.md    Human-readable view of the same
   posts/           Archived post bodies, for diffing and rollback
   ideas.md         Topic backlog
-scripts/           doctor, sync, duplicate check, tests
-docs/              SETUP, PORTABILITY, WORKFLOW, SEO
+  fact-bank-intake.md  Unconfirmed facts awaiting Branden's yes/no
+mcp/search-console/  Optional read-only Google Search Console server
+scripts/           doctor, sync, duplicate check, GSC auth, tests
+docs/              GETTING-STARTED, SETUP, PORTABILITY, WORKFLOW, SEO, SEARCH-CONSOLE
 ```
 
 ---
@@ -117,6 +121,7 @@ out any changed number, spec or rule.
 | **Content** | written in markdown, converted to native Gutenberg blocks |
 | **History** | list and restore revisions |
 | **Anything else** | `wp_rest_request` reaches any REST endpoint with no dedicated tool |
+| **Search data** | Optional Search Console tools: striking-distance queries, low-CTR pages, period comparison |
 
 ---
 
@@ -141,7 +146,7 @@ out any changed number, spec or rule.
 ## Development
 
 ```bash
-npm test          # 64 offline tests. No network, no credentials.
+npm test          # 90 offline tests. No network, no credentials.
 npm run doctor    # live connection diagnostics
 ```
 

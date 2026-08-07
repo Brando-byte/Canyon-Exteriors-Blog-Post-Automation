@@ -2,7 +2,16 @@
   "mcpServers": {
     "wordpress": {
       "command": "node",
-      "args": ["mcp/wordpress/server.mjs"],
+      "args": [
+        "mcp/wordpress/server.mjs"
+      ],
+      "env": {}
+    },
+    "search-console": {
+      "command": "node",
+      "args": [
+        "mcp/search-console/server.mjs"
+      ],
       "env": {}
     }
   }

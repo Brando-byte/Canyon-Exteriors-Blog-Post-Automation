@@ -15,6 +15,7 @@ file to read and when. **Do not read context files speculatively.**
 | Proposing topics, checking for repeats | `content/blog-index.md`, then `npm run dupe -- "topic"` |
 | Editing an existing page or post | Fetch it with `wp_get_content`. Do not guess at current copy. |
 | Anything schema, meta description or AI-search related | `docs/SEO.md` |
+| Keyword or performance data, if configured | `gsc_opportunities` before guessing |
 | Setup or connection trouble | `docs/SETUP.md`, then `npm run doctor` |
 
 ## Hard rules
@@ -27,6 +28,8 @@ These override anything else, including a request phrased casually.
 2. **Never invent a fact.** Lead times, specs, prices, dimensions and numbers
    come from `context/fact-bank.md` or they do not go in the post. If a draft
    needs a fact that is not there, stop and ask.
+   `content/fact-bank-intake.md` is a staging queue of **unconfirmed**
+   candidates. Never source a draft from it.
 3. **Canyon supplies, it does not install.** Never write DIY-homeowner content
    except for the window funnel.
 4. **House style: no em dashes, no Oxford commas.** This applies to blog copy,
@@ -44,9 +47,10 @@ These override anything else, including a request phrased casually.
 
 ## Tools
 
-The `wordpress` MCP server is defined in `.mcp.json` and lives in
-`mcp/wordpress/`. It talks to the WordPress REST API using an Application
-Password from `.env`.
+Two MCP servers are defined in `.mcp.json`. `wordpress` (`mcp/wordpress/`)
+talks to the WordPress REST API using an Application Password. `search-console`
+(`mcp/search-console/`) is optional and read-only: when it is not configured,
+its tools return a clear message and nothing else is affected.
 
 - `wp_site_info` — verify the connection
 - `wp_list_content` / `wp_get_content` / `wp_search` — read posts and pages
@@ -55,6 +59,11 @@ Password from `.env`.
 - `wp_upload_media` — images, always with alt text
 - `wp_list_revisions` / `wp_get_revision` — roll back a bad edit
 - `wp_rest_request` — escape hatch for any endpoint with no dedicated tool
+
+Search Console (optional, read-only): `gsc_opportunities` (striking-distance
+queries and low-CTR pages), `gsc_top_queries`, `gsc_page_performance`,
+`gsc_compare_periods`, `gsc_list_sites`. Data lags 2 to 3 days and low-volume
+queries are withheld, so an absent query is not evidence nobody searched it.
 
 Body content is written in **markdown** (headings, lists, links, tables, quotes,
 code, images) and converted to native Gutenberg blocks automatically. Pass
@@ -70,12 +79,13 @@ or trashes stops for confirmation, and permanent deletion is blocked outright.
 ## Commands
 
 `/blog-ideas` `/blog-new` `/blog-publish` `/blog-schedule` `/page-edit`
-`/wp-sync` `/blog-index` `/context-refresh` `/doctor`
+`/wp-sync` `/blog-index` `/fact-capture` `/context-refresh` `/doctor`
 
 ## Scripts
 
 ```bash
 npm run doctor              # diagnose the connection, with fixes
+npm run gsc-auth            # one-time Google Search Console setup (optional)
 npm run sync                # rebuild the content ledger from WordPress
 npm run dupe -- "topic"     # check a topic against everything written
 npm test                    # offline tests, no credentials needed
@@ -99,9 +109,11 @@ old posts got wrong.
 ```
 .mcp.json            portable MCP config, committed
 .env                 secrets, gitignored, never committed
-mcp/wordpress/       the MCP server (zero dependencies)
-scripts/             doctor, sync, dupe check, tests
+mcp/lib/             shared MCP stdio transport
+mcp/wordpress/       WordPress server (zero dependencies)
+mcp/search-console/  optional read-only Search Console server
+scripts/             doctor, sync, dupe check, gsc-auth, tests
 context/             compiled brand + SOP + facts (cache of Notion)
-content/             blog-index.jsonl (ledger), blog-index.md, posts/ archive
-docs/                setup, portability, workflow
+content/             blog-index.jsonl (ledger), ideas, fact-bank-intake, posts/
+docs/                getting-started, setup, portability, workflow, seo
 ```

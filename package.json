@@ -11,6 +11,7 @@
     "doctor": "node scripts/doctor.mjs",
     "sync": "node scripts/sync-wp.mjs",
     "dupe": "node scripts/check-duplicate.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "gsc-auth": "node scripts/gsc-auth.mjs"
   }
 }

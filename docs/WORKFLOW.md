@@ -28,6 +28,7 @@
 | `/wp-sync` | Rebuild the ledger from WordPress. |
 | `/blog-index` | Refresh post summaries and keywords in the ledger. |
 | `/context-refresh` | Re-compile `context/` from Notion after editing the SOPs there. |
+| `/fact-capture <what happened>` | File a counter story, gotcha or confirmed fact before it is forgotten. |
 | `/doctor` | Diagnose the connection and setup. |
 
 See **[docs/SEO.md](SEO.md)** before adding any schema, meta description or
@@ -43,6 +44,8 @@ npm run sync -- --no-archive   # ledger only, skip the body archive
 npm run dupe -- "topic"   # duplicate check, zero tokens, zero API calls
 npm run dupe -- --json "topic"
 npm test                  # offline tests, no credentials needed
+npm run gsc-auth          # one-time Search Console setup (optional)
+npm run gsc-auth -- --list   # which Search Console properties are readable
 ```
 
 ## Which model does what
@@ -91,6 +94,8 @@ Choices made specifically to keep sessions cheap:
 | Brand voice, SOP, facts | Notion | Where a human edits them. `context/` is a compiled cache. |
 | Post summaries, keywords, performance notes | `content/blog-index.jsonl` | Written by this system, preserved across syncs. |
 | Idea backlog | `content/ideas.md` | |
+| Unconfirmed fact candidates | `content/fact-bank-intake.md` | A staging queue. Never a source for a draft. |
+| Search performance | Google Search Console | Read-only. Lags 2 to 3 days and withholds low-volume queries. |
 | Tools and instructions | this repo | Committed, so every device matches. |
 
 Never hand-edit `content/blog-index.md` or `content/posts/`. Both are generated

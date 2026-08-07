@@ -204,6 +204,50 @@ try {
   report(WARN, "Could not read REST namespaces");
 }
 
+// 8. Google Search Console (optional).
+//
+// Absence is not a failure. Only report a problem when it is half-configured,
+// which is the state that actually confuses people.
+{
+  const gscVars = ["GSC_CLIENT_ID", "GSC_CLIENT_SECRET", "GSC_REFRESH_TOKEN"];
+  const present = gscVars.filter((key) => process.env[key]);
+
+  if (present.length === 0) {
+    console.log("SKIP  Google Search Console not configured (optional)");
+    console.log("      Run `npm run gsc-auth` to add real search-demand data to topic proposals.");
+  } else if (present.length < gscVars.length) {
+    report(
+      WARN,
+      "Google Search Console is partially configured",
+      `Missing: ${gscVars.filter((key) => !process.env[key]).join(", ")}\nRun \`npm run gsc-auth\` to finish, or remove the GSC_ lines to disable it.`,
+    );
+  } else {
+    try {
+      const { SearchConsoleClient } = await import("../mcp/search-console/gsc-client.mjs");
+      const gsc = new SearchConsoleClient();
+      const sites = await gsc.listSites();
+      const entries = sites?.siteEntry || [];
+      const configured = gsc.siteUrl;
+      const match = entries.find((entry) => entry.siteUrl === configured);
+
+      if (!configured) {
+        report(WARN, "Search Console connected but GSC_SITE_URL is not set", `Readable properties: ${entries.map((e) => e.siteUrl).join(", ") || "none"}`);
+      } else if (match) {
+        report(PASS, `Search Console connected (${configured}, ${match.permissionLevel})`);
+      } else {
+        report(
+          WARN,
+          "GSC_SITE_URL does not match any readable property",
+          `Configured: ${configured}\nReadable:   ${entries.map((e) => e.siteUrl).join(", ") || "none"}\n` +
+            "It must match character for character, including a trailing slash or an sc-domain: prefix.",
+        );
+      }
+    } catch (error) {
+      report(WARN, "Search Console check failed", `${error.message}`);
+    }
+  }
+}
+
 console.log("-".repeat(46));
 if (failures > 0) {
   console.log(`\n${failures} check(s) failed, ${warnings} warning(s). Fix the failures above.\n`);
